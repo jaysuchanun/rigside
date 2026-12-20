@@ -5,7 +5,7 @@ const TAPE={INPUT:'#c9ccd3',OUTPUT:'#c9ccd3',DISTORT:'#ff9466',NAM:'#ff9466',FUZ
 DELAY:'#b7b1f0',MULTITAP:'#b7b1f0',MEGATAP:'#b7b1f0',TENTAP:'#b7b1f0',PLEX:'#b7b1f0',REVERB:'#83cfc9',CHORUS:'#f0a8cd',FLANGER:'#f0a8cd',PHASER:'#f0a8cd',ROTARY:'#f0a8cd',TREMOLO:'#f0a8cd',WAH:'#e8dc7a',VOLUME:'#e8dc7a',FORMANT:'#e8dc7a',PITCH:'#d5a6e8',SYNTH:'#d5a6e8',VOCODER:'#d5a6e8',RINGMOD:'#d5a6e8'};
 const tape=f=>TAPE[f]||'#b9bdc7';
 /* Controls shown first for each block; everything else sits under "More controls" */
-const MAIN={DISTORT:[10,11,80,12,13,14,30,26,15,1,45,46,51,60,139],NAM:[1,2],FUZZ:[0,1,2,3,4,12,13,15,8,9],CABINET:[0,4,8,1,5,9,38,39,28,35,36,41,34],REVERB:[10,0,11,19,15,12,20,21,22,1],DELAY:[10,0,12,19,14,22,24,26,20,21,18,1],
+const MAIN={DISTORT:[10,11,80,12,13,14,30,26,15,1,45,46,51,60,139],NAM:[11,15,16,17,19,1,2,13,14,31,23,24,25,26,27,28,29,30],FUZZ:[0,1,2,3,4,12,13,15,8,9],CABINET:[0,4,8,1,5,9,38,39,28,35,36,41,34],REVERB:[10,0,11,19,15,12,20,21,22,1],DELAY:[10,0,12,19,14,22,24,26,20,21,18,1],
 COMP:[12,0,13,1,2,3,11,4,36,35],CHORUS:[0,2,3,4,10,1,6,11],FLANGER:[0,1,2,3,4,5,11,12],PHASER:[0,2,4,5,6,1,19,11,12],ROTARY:[0,4,1,2,3,5,6],TREMOLO:[0,1,2,5,3,7],WAH:[0,5,1,2,3,10,6],FILTER:[0,1,2,3,12,13,4],PITCH:[0,1,38,4,5,8,9,11,12,15,16,39],
 GEQ:[15,0,1,2,3,4,5,6,7,8,9,11],PEQ:[0,10,5,1,11,6,2,12,7,3,13,8,4,14,9,20],GATE:[14,0,4,1,2,3,15,9],ENHANCER:[6,0,1,2,3,4],INPUT:[7,0,1,3,2,5,4],OUTPUT:[12,13,18,19,20,21,22,23,24,25],VOLUME:[0,1,9,6],MIXER:[0,1,2,3,4,5,12],FORMANT:[0,1,2,3,4,5,6],LOOPER:[0,1,2,5,6],PLEX:[0,1]};
 const NAM_SLOT=10;
@@ -103,7 +103,7 @@ function drawBlock(){
   const kids=[];
   if(!dev.values.has(id))kids.push(h('p',{className:'empty',textContent:'Reading settings from the FM9.'}));
   else{
-    if(b.fam==='NAM')kids.push(h('p',{className:'hint',style:'margin:0 0 12px',textContent:`Model slot ${dev.raw(id,NAM_SLOT)}. Pick the model on the FM9; level, balance, channel and bypass work here.`}));
+    if(b.fam==='NAM')kids.push(h('p',{className:'hint',style:'margin:0 0 12px',textContent:`Model slot ${dev.raw(id,NAM_SLOT)}. Pick the model on the FM9; everything else can be changed here. Bass, mid and treble only work when Tonestack Location is PRE or POST.`}));
     kids.push(...main.map(p=>row(id,p)));
     if(!all.length)kids.push(h('p',{className:'empty',textContent:'Bypass and channel work for this block. Its other settings are not mapped yet.'}));
     if(ok.length>main.length){if(ui.more)kids.push(h('input',{className:'search',placeholder:'Find a control',value:ui.filter||'',style:'margin-top:14px',oninput:e=>{ui.filter=e.target.value;drawBlock()}}),...rest.map(p=>row(id,p)));

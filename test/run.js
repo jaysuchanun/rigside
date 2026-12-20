@@ -12,5 +12,7 @@ ok('every control converts display -> wire -> display',()=>{for(const f in X.CAT
   ok('simulator: knob and bypass survive a read-back',()=>{assert.equal(X.P.toDisplay(row('DISTORT',11),d.raw(58,11)).toFixed(2),'7.30');assert.equal(d.blocks.get(66).bypassed,true)});
   d.setChannel(58,2);d.setList(58,10,42);await w(2600);
   ok('simulator: channel and type change',()=>{assert.equal(d.blocks.get(58).channel,2);assert.equal(d.raw(58,10),42)});
+  ok('NAM: every control the FM9 13.00 reports is listed once, and gain goes out on 11',()=>{assert.deepEqual(X.CATALOG.params.NAM.map(p=>p[0]).sort((a,b)=>a-b),[1,2,11,12,13,14,15,16,17,18,19,20,23,24,25,26,27,28,29,30,31]);
+    const g=row('NAM',11),m=X.Cmd.setKnob(206,11,X.P.toNorm(g,0));assert.deepEqual(m.slice(8,12),[206&127,1,11,0]);assert.equal(X.P.format(g,X.P.toDisplay(g,X.P.toRaw(g,-6))),'-6.00 dB')});
   d.load(3);await w(1200);ok('simulator: preset change',()=>assert.equal(d.preset.name,'Copper Lead'));
   console.log(n+' checks passed');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});
