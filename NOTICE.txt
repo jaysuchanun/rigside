@@ -4,3 +4,4 @@ Rigside is an independent app. It is not made, endorsed or supported by Fractal 
 Parameter names, ranges and message layouts are derived from forgefx-midi
 (https://github.com/sKuhLight/forgefx-midi), Apache License 2.0, reduced and reformatted by tools/make_catalog.py.
 The licence and upstream notices are in tools/forgefx-LICENSE.txt and tools/forgefx-NOTICE.txt.
+NAM and global setting numbers, names and ranges were read from the definitions an FM9 (firmware 13.00) gives FM9-Edit.

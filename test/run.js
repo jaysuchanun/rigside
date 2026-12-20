@@ -21,4 +21,11 @@ ok('every control converts display -> wire -> display',()=>{for(const f in X.CAT
   d.open=206;d.read(206);d.readModels(206);await w(2500);
   ok('NAM: model names arrive in slot order',()=>{assert.equal(d.models.length,51);assert.deepEqual(d.models.slice(0,5),['Harbour Clean','Brick Crunch','<EMPTY>','Copper Lead','Night Edge'])});
   d.setList(206,10,3);await w(1600);ok('NAM: chosen model survives a read-back',()=>assert.equal(d.raw(206,10),3));
+  const gr=p=>row('GLOBAL',p);
+  ok('global: EQ numbers line up with the FM9 table',()=>{assert.equal(gr(15)[1],'31 Hz');assert.equal(gr(24)[1],'16 kHz');assert.equal(gr(25)[1],'Level');assert.equal(gr(26)[1],'31 Hz');assert.equal(gr(47)[1],'Level');
+    assert.deepEqual([8664,8669,8674,8679,8684,8689,8694,8699,8704,8708].map(p=>gr(p)[1]),['Frequency','Q','Gain','Frequency','Q','Gain','Frequency','Q','Gain','Gain']);assert.equal(gr(8664)[4],2000);assert.equal(gr(8668)[3],200);
+    const ids=X.CATALOG.params.GLOBAL.map(p=>p[0]);assert.equal(new Set(ids).size,ids.length);
+    for(const[p,raw,t]of[[8664,22903,'100.0 Hz'],[8668,55670,'10.00 kHz'],[8669,27833,'0.707'],[8674,0,'-20.00 dB'],[1,32767,'100.0%'],[5,32767,'440.0 Hz']])assert.equal(X.P.format(gr(p),X.P.toDisplay(gr(p),raw)),t)});
+  const dirty=d.dirty;d.watchGlobals([8661,8675,18]);await w(400);d.setKnob(1,gr(8675),-3.5);d.setList(1,8661,1);await w(3800);
+  ok('global: changes survive a read-back and leave the preset alone',()=>{assert.equal(X.P.toDisplay(gr(8675),d.raw(1,8675)).toFixed(2),'-3.50');assert.equal(d.raw(1,8661),1);assert.equal(d.dirty,dirty)});
   console.log(n+' checks passed');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});

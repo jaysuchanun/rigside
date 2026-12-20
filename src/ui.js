@@ -13,6 +13,7 @@ const dev=new Device(kind=>{
   if(kind==='conn'||kind==='preset')drawHead();
   if(kind==='scene'||kind==='conn')drawScenes();
   if(kind==='names'){clearTimeout(ui.nt);ui.nt=setTimeout(()=>ui.presetList?.(),150);return}
+  if(kind==='globals'||kind==='conn'){clearTimeout(ui.gt);ui.gt=setTimeout(drawGlobals,80)}
   if(ui.dragging)return;
   if(['blocks','scene','conn','preset','tempo'].includes(kind))drawMain();
   if(ui.sheet&&['blocks','values','conn','models'].includes(kind))drawBlock();
@@ -32,7 +33,7 @@ function drawScenes(){
 function drawMain(){
   const m=$('#main'),x=m.scrollLeft,y=m.scrollTop;
   if(!dev.online)m.replaceChildren(h('p',{className:'empty',textContent:dev.kind==='demo'?'Starting the demo rig.':'Your signal chain appears here once the FM9 answers.'}));
-  else m.replaceChildren(...({chain:drawChain,stage:drawStage,rig:drawRig}[ui.tab])());
+  else m.replaceChildren(...({chain:drawChain,stage:drawStage,global:drawGlobalTab,rig:drawRig}[ui.tab])());
   m.scrollLeft=x;m.scrollTop=y;
 }
 /* tap opens, hold toggles bypass */
@@ -90,9 +91,42 @@ function drawRig(){
 function ask(title,body,yes,input){return new Promise(res=>{const inp=input!=null?h('input',{className:'search',inputMode:input.mode||'decimal',value:input.value}):null;
   const d=h('dialog',{},h('h3',{textContent:title}),h('p',{textContent:body}),inp,h('div',{className:'acts'},h('button',{className:'btn',textContent:'Cancel',onclick:()=>done(null)}),h('button',{className:'btn main',textContent:yes,onclick:()=>done(inp?inp.value:true)})));
   const done=v=>{d.close();d.remove();res(v)};d.addEventListener('cancel',e=>{e.preventDefault();done(null)});inp?.addEventListener('keydown',e=>{if(e.key==='Enter')done(inp.value)});document.body.append(d);d.showModal();inp?.select()})}
+/* --- global settings --- */
+const span=(a,n)=>[...Array(n)].map((_,i)=>a+i);
+const eqGroup=o=>({name:`Output ${o} EQ`,out:o,type:8660+o,pids:[8660+o,...span(4+11*o,11),...span(8664+15*(o-1),15)]});
+const GROUPS=[eqGroup(1),eqGroup(2),eqGroup(3),{name:'Modeling and mix',pids:[4,3,1,2,50,7]},{name:'Output setup',pids:[59,67,63,60,68,64,71,61,69,65,116]},{name:'Tuner, tempo and scenes',pids:[5,6,51,119]}];
+const gparam=pid=>CATALOG.params.GLOBAL.find(p=>p[0]===pid),EQ_TYPES=['Off','Graphic','Parametric'];
+function drawGlobalTab(){
+  return[h('p',{className:'hint',style:'margin-top:4px',textContent:'These settings apply to every preset. Changes take effect straight away.'}),
+    h('div',{style:'margin:0 16px 24px'},...GROUPS.map(g=>h('button',{className:'row list',onclick:()=>openGlobal(g)},h('span',{className:'nm',textContent:g.name}),h('span',{className:'val',textContent:g.out?EQ_TYPES[dev.raw(GLOBAL,g.type)]??'':''}))))];
+}
+function watchTab(){dev.watchGlobals(ui.g?ui.g.pids:ui.tab==='global'?GROUPS.filter(g=>g.out).map(g=>g.type):null)}
+function openGlobal(g){closeSheet();ui.g=g;ui.was=null;ui.gsheet=h('section',{className:'sheet block',role:'dialog','aria-label':g.name,style:'--c:#8fc9e8'});document.body.append(ui.gsheet);watchTab();drawGlobals()}
+function closeGlobal(){if(!ui.g)return;ui.gsheet.remove();ui.g=ui.gsheet=null;watchTab();if(ui.tab==='global')drawMain()}
+function undoGlobal(){for(const[pid,raw]of ui.was)if(dev.raw(GLOBAL,pid)!==raw){const p=gparam(pid);P.isList(p)?dev.setList(GLOBAL,pid,raw):dev.setKnob(GLOBAL,p,P.toDisplay(p,raw))}}
+function drawGlobals(){
+  if(ui.dragging){clearTimeout(ui.gt);ui.gt=setTimeout(drawGlobals,200);return}
+  if(!ui.g){if(ui.tab==='global')drawMain();return}
+  const g=ui.g,sh=ui.gsheet,top=$('.scroll',sh)?.scrollTop||0,ready=g.pids.every(p=>dev.raw(GLOBAL,p)!=null),r=pid=>row(GLOBAL,gparam(pid)),kids=[];
+  if(ready&&!ui.was)ui.was=new Map(g.pids.map(p=>[p,dev.raw(GLOBAL,p)]));
+  const changed=ready&&[...ui.was].some(([p,v])=>dev.raw(GLOBAL,p)!==v),type=g.out&&dev.raw(GLOBAL,g.type);
+  if(!ready)kids.push(h('p',{className:'empty',textContent:dev.online?'Reading settings from the FM9.':'Connect the FM9 to see these settings.'}));
+  else{
+    kids.push(h('div',{className:'note'},h('span',{textContent:changed?'Changed for every preset.':'Applies to every preset.'}),changed?h('button',{className:'link',textContent:'Undo changes',onclick:undoGlobal}):null));
+    if(!g.out)kids.push(...g.pids.map(r));
+    else if(type===0)kids.push(h('p',{className:'empty',style:'padding:16px 0',textContent:'This EQ is off. Choose Graphic or Parametric to use it.'}));
+    else{kids.push(r(14+11*g.out));
+      if(type===1)kids.push(...span(4+11*g.out,10).map(r));
+      else for(let i=0,b=8664+15*(g.out-1);i<5;i++)kids.push(h('h3',{className:'band',textContent:'Band '+(i+1)}),r(b+i),r(b+10+i),r(b+5+i))}
+  }
+  sh.replaceChildren(h('div',{className:'bar'},h('h1',{textContent:g.name}),h('button',{className:'close',textContent:'Done',onclick:closeGlobal})),h('div',{className:'strip'}),
+    g.out&&ready?h('div',{className:'ctl'},h('div',{className:'seg',role:'group','aria-label':'EQ type'},...EQ_TYPES.map((n,i)=>h('button',{textContent:n,'aria-pressed':type===i,onclick:()=>dev.setList(GLOBAL,g.type,i)})))):h('div',{style:'height:12px;flex:none'}),
+    h('div',{className:'scroll'},...kids));
+  $('.scroll',sh).scrollTop=top;
+}
 /* --- block editor --- */
 function openBlock(id){closeSheet();dev.open=id;ui.more=false;ui.filter='';dev.read(id);if(blockInfo(id).fam==='NAM')dev.readModels(id);ui.sheet=h('section',{className:'sheet block',role:'dialog','aria-label':blockInfo(id).name});document.body.append(ui.sheet);drawBlock()}
-function closeSheet(){dev.open=null;ui.sheet?.remove();ui.sheet=null}
+function closeSheet(){closeGlobal();dev.open=null;ui.sheet?.remove();ui.sheet=null}
 function drawBlock(){
   const id=dev.open,s=dev.blocks.get(id),b=blockInfo(id);if(!s){closeSheet();return}
   const sh=ui.sheet,top=$('.scroll',sh)?.scrollTop||0,foc=document.activeElement?.classList.contains('search')&&sh.contains(document.activeElement),caret=foc?document.activeElement.selectionStart:0;
@@ -122,7 +156,7 @@ function modelRow(id){
 function row(id,p){
   const raw=dev.raw(id,p[0]);
   if(P.isList(p)){let l=CATALOG.enums[p[3]];
-    return h('button',{className:'row list',onclick:()=>l.length===2?(dev.setList(id,p[0],raw?0:1),drawBlock()):pick(p[1],l.map((n,i)=>[i,n]),raw,i=>dev.setList(id,p[0],i))},h('span',{className:'nm',textContent:p[1]}),h('span',{className:'val',textContent:l[raw]??'–'}))}
+    return h('button',{className:'row list',onclick:()=>l.length===2?(dev.setList(id,p[0],raw?0:1),id===GLOBAL||drawBlock()):pick(p[1],l.map((n,i)=>[i,n]),raw,i=>dev.setList(id,p[0],i))},h('span',{className:'nm',textContent:p[1]}),h('span',{className:'val',textContent:l[raw]??'–'}))}
   const cabs=blockInfo(id).fam==='CABINET'&&(p[0]===4||p[0]===5)?cabList(id,p[0]):null;
   if(cabs)return h('button',{className:'row list',onclick:()=>pick('Cab',cabs.map((n,i)=>[i,n]),raw,i=>{dev.setKnob(id,p,i);drawBlock()})},h('span',{className:'nm',textContent:'Cab '+(p[0]-3)}),h('span',{className:'val',textContent:cabs[raw]??'#'+raw}));
   let v=P.toDisplay(p,raw);const val=h('button',{className:'val',textContent:P.format(p,v)}),fill=h('div',{className:'fill'}),el=h('div',{className:'row',role:'slider',tabIndex:0,'aria-label':p[1],'aria-valuemin':p[3],'aria-valuemax':p[4]},fill,h('span',{className:'nm',textContent:p[1]}),val);
@@ -158,7 +192,7 @@ async function start(kind){
 }
 function drawAll(){drawHead();drawScenes();drawMain()}
 $('#prev').onclick=()=>dev.preset&&go((dev.preset.num+511)%512);$('#next').onclick=()=>dev.preset&&go((dev.preset.num+1)%512);$('#preset').onclick=openPresets;
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{ui.tab=b.dataset.t;document.querySelectorAll('nav button').forEach(x=>x===b?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));$('#main').scrollTo(0,0);drawScenes();drawMain()});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{ui.tab=b.dataset.t;document.querySelectorAll('nav button').forEach(x=>x===b?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));$('#main').scrollTo(0,0);watchTab();drawScenes();drawMain()});
 if(/[?#]demo/.test(location.href))start('demo');
 else{start();if(!dev.kind){let n=0;const t=setInterval(()=>{if(dev.kind||++n>20)clearInterval(t);else if(['native','web'].some(k=>Transports[k].available())){clearInterval(t);start()}},250)}}
 addEventListener('resize',()=>{clearTimeout(ui.rt);ui.rt=setTimeout(drawMain,120)});

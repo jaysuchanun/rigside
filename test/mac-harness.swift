@@ -10,7 +10,7 @@ bridge.allow = { m in
     case 0x0D: q = true
     case 0x0C: q = m[6] == 0x7F
     case 0x14: q = m[6] == 0x7F && m[7] == 0x7F
-    case 0x01: q = m[6] == 0x2E || (m[6] == 0x1F && m[7] == 0)
+    case 0x01: q = m[6] == 0x2E || ((m[6] == 0x1F || m[6] == 0x1B) && m[7] == 0)
     default: q = false }
   if q { sent += 1 } else { blocked += 1 }; return q }
 let web = RigsidePage.make(bridge); web.frame = NSRect(x: 0, y: 0, width: 393, height: 852)
@@ -28,6 +28,10 @@ Task { @MainActor in
     _ = await js("openBlock(\(id))"); _ = await wait(id == 206 ? 3.5 : 1.5)
     if id == 206 { print(await js("return JSON.stringify(dev.models)") ?? "nil") }
     print(await js("return blockInfo(dev.open).name+': '+[...document.querySelectorAll('.sheet .row')].map(r=>r.querySelector('.nm').textContent+'='+r.querySelector('.val').textContent).join(', ')") ?? "nil"); await shot(n) }
+  for g in 0..<6 {
+    _ = await js("if(\(g)==0)document.querySelector('[data-t=global]').click();openGlobal(GROUPS[\(g)])"); _ = await wait(1.2)
+    print(await js("return ui.g.name+': '+[...ui.gsheet.querySelectorAll('[aria-pressed=true],.band,.row')].map(r=>r.querySelector('.nm')?r.querySelector('.nm').textContent+'='+r.querySelector('.val').textContent:r.textContent).join(', ')") ?? "nil") }
+  _ = await js("closeGlobal()"); _ = await wait(0.6); await shot("global")
   _ = await js("closeSheet();document.querySelector('[data-t=stage]').click()"); _ = await wait(0.5); await shot("stage")
   print("queries sent", sent, "writes blocked", blocked); exit(0)
 }

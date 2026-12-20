@@ -3,8 +3,9 @@
 **Open it:** https://jaysuchanun.github.io/rigside/ (add `?demo` to try it without an FM9)
 
 `docs/` is the published page. It keeps a copy for offline use after the first visit.
-This is an early version: reading has been checked on a real FM9 (firmware 13.00); editing has only been checked
-against the built-in simulator. Try it on a preset you can afford to change.
+This is an early version: reading has been checked on a real FM9 (firmware 13.00); block editing has been
+tried on one; changing global settings has only been checked against the built-in simulator. Global settings apply to every
+preset and "Discard edits" does not undo them: use "Undo changes" on the same screen before you close it.
 
 ## Cable
 The FM9 has a square USB-B socket. Use a USB-B to USB-C cable into a USB-C iPhone (15 or later),

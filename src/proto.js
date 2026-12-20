@@ -23,6 +23,8 @@ const Cmd={
   setList:(id,pid,ord)=>sub(0x09,id,pid,f32s(ord)),
   /* Read-only: the text the FM9 shows for one value of a control */
   valueText:(id,pid,v)=>frame(1,[0x1F,0,...e14(id),...e14(pid),...e14(v),0,0,0,0,0,0,0]),
+  /* Read-only: one control's stored value */
+  rawValue:(id,pid)=>frame(1,[0x1B,0,...e14(id),...e14(pid),0,0,0,0,0,0,0,0,0]),
   loadPreset:n=>frame(1,[0x27,0,0,0,0,0,...e14(n),0,0,0,0,0,0,0]),
   storePreset:n=>frame(1,[0x26,0,0,0,0,0,...e14(n),0,0,0,0,0,0,0]),
 };
@@ -48,6 +50,7 @@ function parse(m){
     case 0x64:return{t:'result',fn:p[0],code:p[1]};
     case 0x01:{
       if(p[0]===0x2E&&m.length>700)return{t:'grid',cells:parseGrid(m)};
+      if(p[0]===0x1B&&p.length>=9)return{t:'raw',id:d14(p[2],p[3]),pid:d14(p[4],p[5]),value:(p[6]|p[7]<<7|p[8]<<14)&0xffff};
       if(p[0]===0x1F&&p.length>=15){const n=d14(p[13],p[14]),s=p.slice(15),o=[];for(let i=0;i<n&&(i+1)*8<=s.length*7;i++)o.push(bits(s,i*8,8));return{t:'text',id:d14(p[2],p[3]),pid:d14(p[4],p[5]),text:text(o)}}
       if((p[0]===0x52||p[0]===0x09)&&p.length>=11)return{t:'echo',id:d14(p[2],p[3]),pid:d14(p[4],p[5])};
     }
@@ -77,7 +80,7 @@ const P={
   format(p,v){let u=this.unit(p),d=Math.min(3,p[5]&15);if(p[7])d=0;
     if(u==='Hz'&&v>=1000)return(v/1000).toFixed(2)+' kHz';
     if(u==='ms'&&v>=1000)return(v/1000).toFixed(2)+' s';
-    if(u==='%')d=1;if(u==='Hz')d=v<10?2:v<100?1:0;if(u==='ms')d=v<100?1:0;
+    if(u==='%')d=1;if(u==='Hz'&&p[5]!==0x231)d=v<10?2:v<100?1:0;if(u==='ms')d=v<100?1:0;
     const s=v.toFixed(d);return(Number(s)===0?s.replace('-',''):s)+(u?(u==='%'||u==='°'?u:' '+u):'')}
 };
 /* The NAM block's EQ sliders (controls 23 up) sit at different frequencies for each EQ Type; 5 Band uses only the first five. */

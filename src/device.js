@@ -20,10 +20,11 @@ const Transports={
   demo:{label:'Demo',available:()=>true,async open(rx,state){const s=new Simulator(rx);setTimeout(()=>state(true),0);return{send:d=>s.receive(d)}}},
 };
 
+const GLOBAL=1; // effect number that holds the global settings
 const NAM_SLOT=10,NAM_LAST=50; // the NAM block's model control and its highest value
 class Device{
   constructor(onchange){this.emit=onchange;this.reset();this.queue=[];this.names=this.loadNames()}
-  reset(){Object.assign(this,{online:false,fw:null,preset:null,scene:0,sceneNames:Array(8).fill(''),tempo:null,blocks:new Map(),grid:[],values:new Map(),dirty:false,open:null,touch:0,burst:null,missed:0,models:null});clearTimeout(this.mt);this.mq=null}
+  reset(){Object.assign(this,{online:false,fw:null,preset:null,scene:0,sceneNames:Array(8).fill(''),tempo:null,blocks:new Map(),grid:[],values:new Map(),dirty:false,open:null,touch:0,burst:null,missed:0,models:null,glob:new Map()});clearTimeout(this.mt);this.mq=null}
   async connect(kind){
     this.kind=kind;this.reset();clearInterval(this.pump);clearInterval(this.poll);this.queue=[];
     const sp=new Splitter(m=>this.handle(m));
@@ -45,6 +46,7 @@ class Device{
     this.send(Cmd.presetName(),'pn');this.send(Cmd.scene(),'sc');this.send(Cmd.status(),'st');
     if(this.n%4===0){this.send(Cmd.tempo(),'tp');this.send(Cmd.grid(),'gr')}
     if(this.open&&this.n%3===0&&Date.now()-this.touch>1200)this.read(this.open);
+    if(this.gp&&this.n%5===0&&Date.now()-this.touch>1200)this.readGlobals();
     if(this.scanAt!=null&&this.queue.length<12){for(let i=0;i<8&&this.scanAt<512;i++)this.send(Cmd.presetName(this.scanAt++));if(this.scanAt>=512){this.scanAt=null;this.saveNames()}}
   }
   /* NAM model names. Replies carry no slot number, so ask for one at a time; if one goes missing, wait and start over. */
@@ -53,6 +55,9 @@ class Device{
     if(q.list.length>NAM_LAST){this.mq=null;this.models=q.list;this.emit('models');return}
     this.send(Cmd.valueText(q.id,NAM_SLOT,q.list.length),'md',true);
     this.mt=setTimeout(()=>{this.mq=null;if(q.tries>1)this.mt=setTimeout(()=>this.readModels(q.id,q.tries-1),1000)},2000)}
+  /* Global settings: shared by every preset, read one control at a time */
+  watchGlobals(pids){this.gp=pids;this.readGlobals()}
+  readGlobals(){if(this.online)for(const p of this.gp||[])this.send(Cmd.rawValue(GLOBAL,p),'g'+p)}
   scanNames(){if(this.scanAt==null)this.scanAt=0}
   loadNames(){try{return JSON.parse(localStorage.getItem('rigside.names'))||{}}catch{return{}}}
   saveNames(){if(this.kind!=='demo')try{localStorage.setItem('rigside.names',JSON.stringify(this.names))}catch{}}
@@ -78,15 +83,16 @@ class Device{
       case'end':{const b=this.burst;this.burst=null;if(!b||b.values.length!==b.count||Date.now()-this.touch<900)break;
         const k=b.values.join();if(this.values.get(b.id)?.join()!==k){this.values.set(b.id,b.values);this.emit('values')}break}
       case'text':if(this.mq&&x.id===this.mq.id&&x.pid===NAM_SLOT){this.mq.list.push(x.text);this.nextModel()}break;
+      case'raw':if(x.id===GLOBAL&&Date.now()-this.touch>900&&this.glob.get(x.pid)!==x.value){this.glob.set(x.pid,x.value);this.emit('globals')}break;
       case'result':if(x.code)console.warn('FM9 refused',x);break;
     }
   }
   /* --- block helpers --- */
   stride(id){const v=this.values.get(id),n=this.blocks.get(id)?.channels||4;return v?v.length/n:0}
-  raw(id,pid){const v=this.values.get(id);if(!v)return null;const s=this.stride(id);return pid<s?v[(this.blocks.get(id)?.channel||0)*s+pid]:null}
-  poke(id,pid,raw){const v=this.values.get(id);if(v)v[(this.blocks.get(id)?.channel||0)*this.stride(id)+pid]=raw;this.touch=Date.now();if(!this.dirty){this.dirty=true;this.emit('preset')}}
+  raw(id,pid){if(id===GLOBAL)return this.glob.get(pid)??null;const v=this.values.get(id);if(!v)return null;const s=this.stride(id);return pid<s?v[(this.blocks.get(id)?.channel||0)*s+pid]:null}
+  poke(id,pid,raw){if(id===GLOBAL){this.glob.set(pid,raw);this.touch=Date.now();this.emit('globals');return}const v=this.values.get(id);if(v)v[(this.blocks.get(id)?.channel||0)*this.stride(id)+pid]=raw;this.touch=Date.now();if(!this.dirty){this.dirty=true;this.emit('preset')}}
   setKnob(id,p,v){const n=P.toNorm(p,v);this.poke(id,p[0],P.toRaw(p,v));this.send(Cmd.setKnob(id,p[0],n),`k${id}.${p[0]}`,true)}
-  setList(id,pid,i){this.poke(id,pid,i);this.send(Cmd.setList(id,pid,i),`l${id}.${pid}`,true);this.emit('values');setTimeout(()=>this.read(id),950)}
+  setList(id,pid,i){this.poke(id,pid,i);this.send(Cmd.setList(id,pid,i),`l${id}.${pid}`,true);this.emit('values');setTimeout(()=>id===GLOBAL?this.readGlobals():this.read(id),950)}
   setBypass(id,b){const x=this.blocks.get(id);if(!x)return;x.bypassed=b;this.sk=null;this.touch=Date.now();this.dirty=true;this.send(Cmd.bypass(id,b),'b'+id,true);this.emit('blocks')}
   setChannel(id,c){const x=this.blocks.get(id);if(!x)return;x.channel=c;this.sk=null;this.touch=Date.now();this.dirty=true;this.send(Cmd.channel(id,c),'c'+id,true);this.emit('blocks');this.emit('values')}
   setScene(n){this.scene=n;this.send(Cmd.scene(n),'sc',true);setTimeout(()=>{this.send(Cmd.status(),'st');if(this.open)this.read(this.open)},120);this.emit('scene')}
