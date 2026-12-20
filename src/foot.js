@@ -48,6 +48,7 @@ const footText=(opt,raw,names)=>raw==null?'–':(footChoices(opt,names).find(c=>
 const PP_BLOCK=200,PP_N=24,PP_MAP=960,PP_COLOR=1069; // PP_MAP: which PP# (from 0, 65535 none) replaces each layout switch
 const PP_AT={cat:[0,216],fn:[24,240],label:[48,264],opt:[72,288],text:[432,696]};
 const ppPid=(k,hold,pp,i=0)=>PP_AT[k][hold]+pp*(k==='opt'?6:k==='text'?11:1)+i;
+const RING_NAMES=['Default','Red','Orange','Yellow','Green','Blue','Cyan','Purple','White','Pink','Turquoise','Lime'];
 const RING=[null,'#ef6f6c','#ff9a4d','#f2d64b','#6fd17a','#5b8cff','#5fd3e6','#a77bf0','#f2f2f2','#ff8fc8','#40d0b0','#b6e05a'];
 /* What the FM9 shows on a switch: its custom label, a scene's name, or a summary. get(field,i) reads one value; get.text() the custom label. */
 function footLabel(get,ctx){

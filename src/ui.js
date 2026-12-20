@@ -141,10 +141,10 @@ const ppGet=(hold,pp)=>{const g=(k,i)=>ppv(ppPid(k,hold,pp,i));g.text=()=>{let t
 const footCtx=()=>({names:dev.names,scenes:dev.sceneNames});
 /* What the FM9 shows on a switch for the loaded preset: its own per-preset switch if it has one, else the shared one */
 const footLine=(hold,sw)=>{const pp=ppOf(sw);return footLabel(pp!=null?ppGet(hold,pp):(k,i)=>fraw(k,hold,sw,i),footCtx())};
-function ppRows(pp,hd){const g=ppGet(hd,pp),cat=g('cat'),fn=g('fn'),C=FOOT_CATS[cat],F=C?.[1][fn],r=[],ro=(t,v)=>h('div',{className:'row',style:'cursor:default'},h('span',{className:'nm',textContent:t}),h('span',{className:'val',style:'display:flex;align-items:center',textContent:v}));
-  r.push(ro('Type',C?C[0]:'Unknown #'+cat));if(C&&cat){r.push(ro('Action',F?F[0]:'Unknown #'+fn));if(!F?.[3])F?.[1].forEach((o,i)=>r.push(ro(o[0],footText(o,g('opt',i),dev.names))));const lab=F?.[2][g('label')],t=g.text();if(lab)r.push(ro('Label on FM9',lab==='Custom'&&t?`“${t}”`:lab))}return r}
-function footSet(hold,sw,cat,fn){const d=FOOT_CATS[cat][1][fn],put=(k,v,i)=>dev.setFoot(footPid(k,hold,ui.f.layout,sw,i),v);
-  put('cat',cat);put('fn',fn);put('label',0);d[1].forEach((o,i)=>{const c=footChoices(o);put('opt',o[1]==='s'?1:/Upper/.test(o[0])?c[c.length-1][0]:/^Second/.test(o[0])?c[1][0]:o[1]==='b'?Math.max(0,FOOT_FX.findIndex(b=>dev.blocks.has(b))):c[0][0],i)})}
+/* One switch's tap or hold, wherever it lives: this preset's PP# or the shared layout */
+function footAcc(hd,s){const pp=ppOf(s);return pp!=null?{pp,get:(k,i)=>ppv(ppPid(k,hd,pp,i)),set:(k,i,v)=>dev.setPP(ppPid(k,hd,pp,i),v)}:{pp,get:(k,i)=>fraw(k,hd,s,i),set:(k,i,v)=>dev.setFoot(footPid(k,hd,ui.f.layout,s,i),v)}}
+function footSet(A,cat,fn){const d=FOOT_CATS[cat][1][fn];A.set('cat',0,cat);A.set('fn',0,fn);A.set('label',0,0);d[1].forEach((o,i)=>{const c=footChoices(o);A.set('opt',i,o[1]==='s'?1:/Upper/.test(o[0])?c[c.length-1][0]:/^Second/.test(o[0])?c[1][0]:o[1]==='b'?Math.max(0,FOOT_FX.findIndex(b=>dev.blocks.has(b))):c[0][0])})}
+const ppTitle=pp=>{const g=ppGet(0,pp),t=footLabel(g,footCtx());return`PP# ${pp+1}`+(t?' · '+t:' · unused')};
 function drawFoot(){
   const f=ui.f;if(!f)return;const sh=ui.fsheet,top=$('.scroll',sh)?.scrollTop||0,kids=[],can=footCan();
   const lname=f.layout===8?'Master layout':'Layout '+(f.layout+1);
@@ -156,19 +156,24 @@ function drawFoot(){
         return h('button',{className:'fsw'+(c?'':' none'),style:`--c:${col}`,'aria-label':`Switch ${s+1}${pp!=null?`, this preset's PP# ${pp+1}`:''}, tap ${t||'nothing'}, hold ${hd||'nothing'}`,onclick:()=>{f.sw=s;f.hold=0;f.was=null;watchFoot();drawFoot();$('.scroll',sh).scrollTop=0}},h('small',{textContent:s+1+(pp!=null?` · PP# ${pp+1}`:'')}),h('b',{textContent:t||'Nothing'}),hd?h('span',{textContent:'Hold: '+hd}):null)}));
       kids.push(h('h3',{className:'band',style:'margin-top:0',textContent:'Top row'}),grid([6,7,8]),h('h3',{className:'band',textContent:'Bottom row'}),grid(span(0,6)),h('h3',{className:'band',textContent:'View 2'}),grid([9,10,11]),h('p',{className:'hint',style:'padding:0',textContent:'Layouts are shared by every preset. A switch marked PP# is replaced by this preset\'s own switch. View 2 holds the three switches that do not fit on the FM9 at once.'}))}
   }else{
-    const s=f.sw,hd=f.hold,pids=footPids([s],f.layout),ready=pids.every(p=>dev.foot.get(p)!=null);
+    const s=f.sw,hd=f.hold,pids=footPids([s],f.layout),ready=pids.every(p=>dev.foot.get(p)!=null)&&dev.values.has(PP_BLOCK);
     if(!ready)kids.push(h('p',{className:'empty',textContent:'Reading this switch.'}));
     else{
-      if(!f.was)f.was=new Map(pids.map(p=>[p,dev.foot.get(p)]));
-      const changed=[...f.was].some(([p,v])=>dev.foot.get(p)!==v),cat=fraw('cat',hd,s),fn=fraw('fn',hd,s),C=FOOT_CATS[cat],F=C?.[1][fn];
+      if(!f.was)f.was={foot:new Map(pids.map(p=>[p,dev.foot.get(p)])),pp:[...dev.values.get(PP_BLOCK)]};
+      const W=f.was,now=dev.values.get(PP_BLOCK),ppDiff=W.pp.map((v,i)=>now[i]!==v?i:-1).filter(i=>i>=0),footDiff=[...W.foot].filter(([p,v])=>dev.foot.get(p)!==v);
+      const A=footAcc(hd,s),pp=A.pp,cat=A.get('cat'),fn=A.get('fn'),C=FOOT_CATS[cat],F=C?.[1][fn],mapPid=PP_MAP+f.layout*12+s;
       const line=(t,v,go)=>can&&go?h('button',{className:'row list',onclick:go},h('span',{className:'nm',textContent:t}),h('span',{className:'val',textContent:v})):h('div',{className:'row',style:'cursor:default'},h('span',{className:'nm',textContent:t}),h('span',{className:'val',style:'display:flex;align-items:center',textContent:v}));
-      const pp=ppOf(s);if(pp!=null)kids.push(h('h3',{className:'band',style:'margin-top:0;color:var(--ink)',textContent:`This preset: PP# ${pp+1}`}),h('p',{className:'hint',style:'padding:0;margin:0 0 10px',textContent:`Preset ${num(dev.preset?.num??0)} replaces this switch with its own setting. Change it on the FM9 or in FM9-Edit for now.`}),...ppRows(pp,hd),h('h3',{className:'band',textContent:'Shared switch, for presets without their own'}));
-      if(can)kids.push(h('div',{className:'note'},h('span',{textContent:changed?'Changed for every preset.':'Applies to every preset.'}),changed?h('button',{className:'link',textContent:'Undo changes',onclick:()=>{for(const[p,v]of f.was)if(dev.foot.get(p)!==v)dev.setFoot(p,v)}}):null));
-      kids.push(line('Type',C?C[0]:'Unknown #'+cat,()=>pick('Type',FOOT_CATS.map((c,i)=>[i,c[0]]).filter(([i])=>FOOT_CATS[i][1].some(q=>!q[3])),cat,i=>{if(i!==cat)footSet(hd,s,i,FOOT_CATS[i][1].findIndex(q=>!q[3]))})));
-      if(C&&cat){kids.push(line('Action',F?F[0]:'Unknown #'+fn,()=>pick('Action',C[1].map((q,i)=>[i,q[0]]).filter(([i])=>!C[1][i][3]),fn,i=>{if(i!==fn)footSet(hd,s,cat,i)})));
+      const changed=ppDiff.length||footDiff.length,where=[ppDiff.length?`preset ${num(dev.preset?.num??0)}`:'',footDiff.length?'every preset':''].filter(Boolean).join(' and ');
+      if(can)kids.push(h('div',{className:'note'},h('span',{textContent:changed?`Changed for ${where}.`+(ppDiff.length?' Save the preset to keep it.':''):pp!=null?`Saved with preset ${num(dev.preset?.num??0)}.`:'Applies to every preset.'}),changed?h('button',{className:'link',textContent:'Undo changes',onclick:()=>{for(const i of ppDiff)dev.setPP(i,W.pp[i]);for(const[p,v]of footDiff)dev.setFoot(p,v)}}):null));
+      kids.push(line('Switch uses',pp!=null?`This preset's PP# ${pp+1}`:'Shared layout switch',()=>pick('Switch uses',[[-1,'Shared layout switch (every preset)'],...span(0,PP_N).map(i=>[i,"This preset's "+ppTitle(i)])],pp??-1,v=>{if(v!==(pp??-1))dev.setPP(mapPid,v<0?65535:v)})));
+      kids.push(line('Type',C?C[0]:'Unknown #'+cat,()=>pick('Type',FOOT_CATS.map((c,i)=>[i,c[0]]).filter(([i])=>FOOT_CATS[i][1].some(q=>!q[3])),cat,i=>{if(i!==cat)footSet(A,i,FOOT_CATS[i][1].findIndex(q=>!q[3]))})));
+      if(C&&cat){kids.push(line('Action',F?F[0]:'Unknown #'+fn,()=>pick('Action',C[1].map((q,i)=>[i,q[0]]).filter(([i])=>!C[1][i][3]),fn,i=>{if(i!==fn)footSet(A,cat,i)})));
         if(F?.[3])kids.push(h('p',{className:'hint',style:'padding:0',textContent:(cat===5&&fn!==3?'This action saves the whole preset when you press the switch. ':'')+'Set the details of this action on the FM9.'}));
-        F?.[1].forEach((o,i)=>{const v=fraw('opt',hd,s,i);kids.push(line(o[0],footText(o,v,dev.names),()=>pick(o[0],()=>footChoices(o,dev.names),v,x=>dev.setFoot(footPid('opt',hd,f.layout,s,i),x))))});
-        if(F?.[2].length&&!F[3]){const v=fraw('label',hd,s);kids.push(line('Label on FM9',F[2][v]??'#'+v,()=>pick('Label on FM9',F[2].map((t,i)=>[i,t]).filter(c=>c[1]!=='Custom'),v,x=>dev.setFoot(footPid('label',hd,f.layout,s),x))))}}
+        else F?.[1].forEach((o,i)=>{const v=A.get('opt',i);kids.push(line(o[0],footText(o,v,dev.names),()=>pick(o[0],()=>footChoices(o,dev.names),v,x=>A.set('opt',i,x))))});
+        if(F?.[2].length&&!F[3]){const v=A.get('label'),cust=F[2].indexOf('Custom');kids.push(line('Label on FM9',F[2][v]??'#'+v,()=>pick('Label on FM9',F[2].map((t,i)=>[i,t]).filter(c=>pp!=null||c[1]!=='Custom'),v,x=>A.set('label',0,x))));
+          if(pp!=null&&v===cust&&cust>=0){const t=ppGet(hd,pp).text();kids.push(line('Custom label',t||'Not set',async()=>{const n=await ask('Custom label','Up to 10 letters, shown on the FM9 switch.','Set',{value:t,mode:'text'});if(n==null)return;const c=[...n.replace(/[^\x20-\x7e]/g,'').slice(0,10)].map(x=>x.charCodeAt(0));for(let i=0;i<11;i++)A.set('text',i,c[i]||0)}))}}}
+      if(pp!=null&&hd===0){const v=ppv(PP_COLOR+pp);kids.push(line('Ring colour',RING_NAMES[v]??'#'+v,()=>pick('Ring colour',RING_NAMES.map((t,i)=>[i,t]),v,x=>dev.setPP(PP_COLOR+pp,x))))}
+      if(pp!=null)kids.push(h('p',{className:'hint',style:'padding:0;margin-top:10px',textContent:`PP# ${pp+1} is part of preset ${num(dev.preset?.num??0)}. Other presets use the shared layout switch, or their own PP#.`}));
     }
   }
   sh.replaceChildren(h('div',{className:'bar'},f.sw==null?null:h('button',{className:'close',style:'padding:0 12px 0 0','aria-label':'Back to all switches',textContent:'‹ Back',onclick:()=>{f.sw=null;watchFoot();drawFoot()}}),h('h1',{textContent:f.sw==null?'Footswitches':`${f.layout===8?'Master':'Layout '+(f.layout+1)}, switch ${f.sw+1}`}),h('button',{className:'close',textContent:'Done',onclick:closeFoot})),h('div',{className:'strip'}),

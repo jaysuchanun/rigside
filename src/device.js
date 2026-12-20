@@ -65,6 +65,8 @@ class Device{
     this.readFoot()}
   readFoot(){if(this.online)for(const p of this.fp||[])this.send(Cmd.rawValue(FOOT,p),'f'+p)}
   setFoot(pid,v){this.foot.set(pid,v&0xffff);this.touch=Date.now();this.send(Cmd.setList(FOOT,pid,v>32767?v-65536:v),'F'+pid,true);this.emit('foot')}
+  /* This preset's own switches (PP#): part of the preset, so they need a Save like any other edit */
+  setPP(pid,v){const a=this.values.get(PP_BLOCK);if(!a)return;v&=0xffff;a[pid]=v;this.touch=Date.now();this.send(Cmd.setList(PP_BLOCK,pid,v>32767?v-65536:v),'P'+pid,true);if(!this.dirty){this.dirty=true;this.emit('preset')}this.emit('values')}
   scanNames(){if(this.scanAt==null)this.scanAt=0}
   loadNames(){try{return JSON.parse(localStorage.getItem('rigside.names'))||{}}catch{return{}}}
   saveNames(){if(this.kind!=='demo')try{localStorage.setItem('rigside.names',JSON.stringify(this.names))}catch{}}

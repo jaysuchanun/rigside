@@ -40,6 +40,7 @@ class Simulator{
     if(p[0]===0x2E){const body=Array(745).fill(0),set=(bit,n,v)=>{for(let i=0;i<n;i++)if(v>>(n-1-i)&1){const k=bit+i;body[((k/7)|0)+356]|=1<<(6-k%7)}};body[0]=0x2E;
       for(const c of this.cells){const b=42+c.c*192+c.r*32;set(b,12,c.id<<1);set(b+20,8,c.from.reduce((a,s)=>a|1<<(s+1),0))}return this.out(1,body)}
     if(p[0]===0x1B){const v=id===FOOT?this.footVal(pid):this.global(pid);return this.out(1,[...p.slice(0,6),v&127,v>>7&127,v>>14&3,0,0,0,0,0,0])}
+    if(p[0]===0x09&&id===PP_BLOCK){const u=p.slice(6,11).reduce((a,x,i)=>(a|(x<<(7*i)))>>>0,0);this.vals[200][pid]=new Float32Array(new Uint32Array([u]).buffer)[0]&0xffff;return}
     if(p[0]===0x09&&id===FOOT){const u=p.slice(6,11).reduce((a,x,i)=>(a|(x<<(7*i)))>>>0,0);this.footVal(0);this.foot[pid]=new Float32Array(new Uint32Array([u]).buffer)[0]&0xffff;return}
     if((p[0]===0x52||p[0]===0x09)&&id===1){const u=p.slice(6,11).reduce((a,x,i)=>(a|(x<<(7*i)))>>>0,0),f=new Float32Array(new Uint32Array([u]).buffer)[0];const g=CATALOG.params.GLOBAL.find(q=>q[0]===pid);this.glob[pid]=p[0]===0x09?f:g[7]?Math.round(g[3]+f*(g[4]-g[3])):Math.round(f*WIRE_MAX);return}
     if(p[0]===0x27)return this.load(d14(p[6],p[7]));

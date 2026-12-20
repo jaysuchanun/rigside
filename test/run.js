@@ -4,6 +4,7 @@ const X=new Function('window','navigator','document','localStorage',S('catalog.j
 const hex=a=>a.map(x=>x.toString(16).padStart(2,'0')).join(' ').toUpperCase();
 let n=0;const ok=(d,f)=>{f();n++;console.log('ok  '+d)};
 const row=(f,p)=>X.CATALOG.params[f].find(r=>r[0]===p);
+ok('every source file parses',()=>{for(const f of fs.readdirSync(path.join(__dirname,'../src')).filter(f=>f.endsWith('.js')))new Function(S(f))});
 ok('request bytes equal the frames the FM9 answered',()=>{assert.equal(hex(X.Cmd.status()),'F0 00 01 74 12 13 04 F7');assert.equal(hex(X.Cmd.scene()),'F0 00 01 74 12 0C 7F 64 F7');assert.equal(hex(X.Cmd.presetName()),'F0 00 01 74 12 0D 7F 7F 1A F7')});
 ok('every control converts display -> wire -> display',()=>{for(const f in X.CATALOG.params)for(const p of X.CATALOG.params[f])if(!p[2])for(const t of[0,.25,.5,1]){const v=p[7]?Math.round(p[3]+t*(p[4]-p[3])):p[6]?p[3]*Math.pow(p[4]/p[3],t):p[3]+t*(p[4]-p[3]);assert(Math.abs(X.P.toDisplay(p,X.P.toRaw(p,v))-v)<=Math.abs(p[4]-p[3])*1e-3+1e-9,f+' '+p)}});
 (async()=>{const d=new X.Device(()=>{});const w=ms=>new Promise(r=>setTimeout(r,ms));await d.connect('demo');await w(900);
@@ -40,4 +41,6 @@ ok('every control converts display -> wire -> display',()=>{for(const f in X.CAT
   d.load(0);await w(900);d.watchFoot([0]);await w(1500);
   ok('per-preset switches: the demo preset shows its own named switch',()=>{const v=d.values.get(X.PP_BLOCK),g=(k,i)=>v[X.ppPid(k,0,0,i)];g.text=()=>String.fromCharCode(...[0,1,2,3].map(i=>v[X.ppPid('text',0,0,i)]));assert.equal(v[965],0);assert.equal(X.footLabel(g,{names:{}}),'Klon');
     const s=(k,i)=>({cat:3,fn:0,label:0,opt:2}[k]);assert.equal(X.footLabel(s,{scenes:['Clean','Rhythm']}),'Rhythm')});
+  const before=d.dirty;d.setPP(X.ppPid('opt',0,0),4);d.setPP(965,65535);d.setPP(X.ppPid('text',0,0,0),84);await w(3200);
+  ok('per-preset switches: changes survive a read-back and mark the preset edited',()=>{const v=d.values.get(X.PP_BLOCK);assert.equal(before,false);assert.equal(d.dirty,true);assert.equal(v[X.ppPid('opt',0,0)],4);assert.equal(v[965],65535);assert.equal(v[X.ppPid('text',0,0,0)],84)});
   console.log(n+' checks passed');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});
