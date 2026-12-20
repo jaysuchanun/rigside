@@ -31,6 +31,10 @@ Task { @MainActor in
   for g in 0..<8 {
     _ = await js("if(\(g)==0)document.querySelector('[data-t=global]').click();openGlobal(GROUPS[\(g)])"); _ = await wait(1.2)
     print(await js("return ui.g.name+': '+[...ui.gsheet.querySelectorAll('[aria-pressed=true],.band,.row')].map(r=>r.querySelector('.nm')?r.querySelector('.nm').textContent+'='+r.querySelector('.val').textContent:r.textContent).join(', ')") ?? "nil") }
+  for l in 0..<9 {
+    _ = await js("if(\(l)==0)openFoot();ui.f.layout=\(l);watchFoot();drawFoot()"); _ = await wait(2.4)
+    print(await js("return 'FOOT \(l+1): '+[...Array(12)].map((_,s)=>(s+1)+'='+[0,1].map(hd=>[fraw('cat',hd,s),fraw('fn',hd,s),...[0,1,2].map(i=>fraw('opt',hd,s,i))].join('.')+' '+footLine(hd,s)).join(' | ')).join('; ')") ?? "nil") }
+  await shot("foot"); _ = await js("closeFoot()")
   _ = await js("closeGlobal()"); _ = await wait(0.6); await shot("global")
   _ = await js("closeSheet();document.querySelector('[data-t=stage]').click()"); _ = await wait(0.5); await shot("stage")
   print("queries sent", sent, "writes blocked", blocked); exit(0)

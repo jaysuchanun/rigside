@@ -24,7 +24,7 @@ const GLOBAL=1; // effect number that holds the global settings
 const NAM_SLOT=10,NAM_LAST=50; // the NAM block's model control and its highest value
 class Device{
   constructor(onchange){this.emit=onchange;this.reset();this.queue=[];this.names=this.loadNames()}
-  reset(){Object.assign(this,{online:false,fw:null,preset:null,scene:0,sceneNames:Array(8).fill(''),tempo:null,blocks:new Map(),grid:[],values:new Map(),dirty:false,open:null,touch:0,burst:null,missed:0,models:null,glob:new Map()});clearTimeout(this.mt);this.mq=null}
+  reset(){Object.assign(this,{online:false,fw:null,preset:null,scene:0,sceneNames:Array(8).fill(''),tempo:null,blocks:new Map(),grid:[],values:new Map(),dirty:false,open:null,touch:0,burst:null,missed:0,models:null,glob:new Map(),foot:new Map()});clearTimeout(this.mt);this.mq=null}
   async connect(kind){
     this.kind=kind;this.reset();clearInterval(this.pump);clearInterval(this.poll);this.queue=[];
     const sp=new Splitter(m=>this.handle(m));
@@ -47,6 +47,7 @@ class Device{
     if(this.n%4===0){this.send(Cmd.tempo(),'tp');this.send(Cmd.grid(),'gr')}
     if(this.open&&this.n%3===0&&Date.now()-this.touch>1200)this.read(this.open);
     if(this.gp&&this.n%5===0&&Date.now()-this.touch>1200)this.readGlobals();
+    if(this.fp&&this.n%8===0&&Date.now()-this.touch>1200&&this.queue.length<4)this.readFoot();
     if(this.scanAt!=null&&this.queue.length<12){for(let i=0;i<8&&this.scanAt<512;i++)this.send(Cmd.presetName(this.scanAt++));if(this.scanAt>=512){this.scanAt=null;this.saveNames()}}
   }
   /* NAM model names. Replies carry no slot number, so ask for one at a time; if one goes missing, wait and start over. */
@@ -58,6 +59,11 @@ class Device{
   /* Global settings: shared by every preset, read one control at a time */
   watchGlobals(pids){this.gp=pids;this.readGlobals()}
   readGlobals(){if(this.online)for(const p of this.gp||[])this.send(Cmd.rawValue(GLOBAL,p),'g'+p)}
+  /* Footswitches: shared by every preset too */
+  watchFoot(pids){this.fp=pids;this.queue=this.queue.filter(q=>!/^f\d/.test(q.key||'')); // drop reads for a layout already left
+    this.readFoot()}
+  readFoot(){if(this.online)for(const p of this.fp||[])this.send(Cmd.rawValue(FOOT,p),'f'+p)}
+  setFoot(pid,v){this.foot.set(pid,v&0xffff);this.touch=Date.now();this.send(Cmd.setList(FOOT,pid,v>32767?v-65536:v),'F'+pid,true);this.emit('foot')}
   scanNames(){if(this.scanAt==null)this.scanAt=0}
   loadNames(){try{return JSON.parse(localStorage.getItem('rigside.names'))||{}}catch{return{}}}
   saveNames(){if(this.kind!=='demo')try{localStorage.setItem('rigside.names',JSON.stringify(this.names))}catch{}}
@@ -83,7 +89,8 @@ class Device{
       case'end':{const b=this.burst;this.burst=null;if(!b||b.values.length!==b.count||Date.now()-this.touch<900)break;
         const k=b.values.join();if(this.values.get(b.id)?.join()!==k){this.values.set(b.id,b.values);this.emit('values')}break}
       case'text':if(this.mq&&x.id===this.mq.id&&x.pid===NAM_SLOT){this.mq.list.push(x.text);this.nextModel()}break;
-      case'raw':if(x.id===GLOBAL&&Date.now()-this.touch>900&&this.glob.get(x.pid)!==x.value){this.glob.set(x.pid,x.value);this.emit('globals')}break;
+      case'raw':if(x.id===FOOT){if(Date.now()-this.touch>900&&this.foot.get(x.pid)!==x.value){this.foot.set(x.pid,x.value);this.emit('foot')}break}
+        if(x.id===GLOBAL&&Date.now()-this.touch>900&&this.glob.get(x.pid)!==x.value){this.glob.set(x.pid,x.value);this.emit('globals')}break;
       case'result':if(x.code)console.warn('FM9 refused',x);break;
     }
   }

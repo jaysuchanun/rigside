@@ -1,0 +1,52 @@
+/* Footswitch layouts: effect 199. Nine layouts (the last is the Master Layout) of twelve switches, each with a tap and a hold action. */
+const FOOT=199,FOOT_LAYOUTS=9,FOOT_SW=12;
+/* Where each field starts: [tap, hold]. Options take six numbers per switch, the rest one. */
+const FOOT_AT={cat:[0,972],fn:[108,1080],label:[216,1188],opt:[324,1296]};
+const footPid=(field,hold,layout,sw,i=0)=>{const c=layout*FOOT_SW+sw;return FOOT_AT[field][hold]+(field==='opt'?c*6+i:c)};
+/* Not yet compared with a real FM9, so a real one is view-only. FOOT_FIRST: 1 if scenes, layouts and so on are stored counting from 0. */
+const FOOT_CHECKED=false,FOOT_FIRST=0;
+const ON=['Off','On'],WRAP=['Wrap','No Wrap'],LOAD=['None','Current','First'],SONG=['None','First'],CS=['CS1','CS2','CS3','CS4','CS5','CS6'];
+const L_TOG=['Destination Name','Both #','Destination #','Current Name','Current #','Custom'],L_INC=['Destination Name','Action','Destination #','Current Name','Current #','Custom'],L_FN=['Function','Custom'],L_NAME=['Name','Custom'],L_DEST=['Destination Name','Custom'];
+/* Option kinds: n number from-to, s signed step, l list, p preset, b block, c channel. A last `true` marks functions whose options are not known: shown, never offered. */
+const n_=(t,a,b)=>[t,'n',a,b],s_=m=>['Step','s',-m,m],l_=(t,l)=>[t,'l',l],inc=(m,a,b,...x)=>[s_(m),l_('Wrap',WRAP),n_('Lower limit',a,b),n_('Upper limit',a,b),...x];
+const FOOT_CATS=[
+  ['Unassigned',[['Nothing',[],[]]]],
+  ['Bank',[['Select',[],['Number','Custom'],true],['Toggle',[],[],true],['Step',[],[],true]]],
+  ['Preset',[['Select by number',[['Preset','p'],l_('Press again for previous',ON)],['Name','Number','Custom']],['Select in bank',[n_('Position in bank',1,12),l_('Press again for previous',ON)],['Name','P#','Number','Custom']],
+    ['Toggle by number',[['First preset','p'],['Second preset','p']],L_TOG],['Toggle in bank',[n_('First position',1,12),n_('Second position',1,12)],L_TOG],['Step',[s_(10),l_('Wrap',WRAP),['Lower limit','p'],['Upper limit','p']],L_INC]]],
+  ['Scene',[['Select',[n_('Scene',1,8),l_('Press again for previous',ON)],['Name','Number','Custom']],['Toggle',[n_('First scene',1,8),n_('Second scene',1,8)],L_TOG],['Step',inc(4,1,8),L_INC]]],
+  ['Effect',[['Bypass',[['Effect','b']],['Long Name','Short Name','Long Name + Channel','Short Name + Channel','Custom']],['Channel select',[['Effect','b'],['Channel','c'],l_('Press again',['Off','Smart Bypass','Previous Channel'])],['Short Name + Channel','Long Name + Channel','Custom']],
+    ['Channel toggle',[['Effect','b'],['First channel','c'],['Second channel','c']],['Both Channels','Destination Channel','Current Channel','Custom']],['Channel step',[['Effect','b'],s_(2),l_('Wrap',WRAP),['Lower limit','c'],['Upper limit','c']],['Action','Destination Channel','Current Channel','Custom']]]],
+  ['Utility',[['Tuner',[],L_FN],['Tap tempo',[],L_FN],['Amp level and save',[],[],true],['Reveal hold',[],[],true],['Scene level and save',[],[],true]]],
+  ['Layout',[['Select',[n_('Layout',1,9),n_('View',1,2)],L_NAME],['Master layout',[n_('View',1,2)],L_FN],['Step',inc(4,1,9,n_('View',1,2)),['Action','Custom']]]],
+  ['Control switch',[['Momentary',[l_('Control switch',CS)],L_FN],['Latching',[l_('Control switch',CS)],L_FN]]],
+  ['Looper',['Record','Play/Stop','Reverse','Once','Undo/Erase','Half speed'].map(t=>[t,[],L_FN])],
+  ['Per-preset',[['Placeholder',[n_('Preset switch',1,24)],[]]]],
+  ['View',[['Select',[n_('View',1,2)],['Destination','Custom']],['Step',inc(1,1,2),['Action','Custom']]]],
+  ['Setlist',[['Select',[n_('Setlist',1,4),l_('Song load',SONG)],L_NAME],['Toggle',[n_('First setlist',1,4),n_('Second setlist',1,4),l_('Song load',SONG)],L_DEST],['Step',inc(1,1,4,l_('Song load',SONG)),L_DEST]]],
+  ['Song',[['Select in set',[n_('Song',1,32)],L_NAME],['Toggle in set',[n_('First song',1,32),n_('Second song',1,32)],L_DEST],['Step in set',inc(10,1,32),L_DEST]]],
+  ['Song section',[['Select',[n_('Section',1,6)],L_NAME],['Toggle',[n_('First section',1,6),n_('Second section',1,6)],L_DEST],['Step',inc(6,1,6),L_DEST]]],
+];
+const FOOT_COLOR=['#5b606c','#e8dc7a','#9fd8a4','#ef8a80','#83d3e0','#8fb4ee','#f2d277','#c9a6ee','#ff9466','#c9ccd3','#83cfc9','#f0a8cd','#f0a8cd','#f0a8cd'];
+/* Every choice for an option as [stored number, text] */
+function footChoices([,k,a,b],names={}){
+  const r=(x,y)=>[...Array(y-x+1)].map((_,i)=>x+i);
+  if(k==='n')return r(a,b).map(v=>[v-FOOT_FIRST,String(v)]);
+  if(k==='s')return r(a,b).filter(Boolean).map(v=>[v&0xffff,v>0?'+'+v:'−'+-v]);
+  if(k==='l')return a.map((t,i)=>[i,t]);
+  if(k==='c')return['A','B','C','D'].map((t,i)=>[i,t]);
+  if(k==='p')return r(0,511).map(v=>[v,String(v).padStart(3,'0')+(names[v]?' '+names[v]:'')]);
+  return Object.values(BLOCK_BY_ID).filter(x=>!['INPUT','OUTPUT'].includes(x.fam)).map(x=>[x.id,x.name]);
+}
+const footText=(opt,raw,names)=>raw==null?'–':(footChoices(opt,names).find(c=>c[0]===raw)||[0,'#'+raw])[1];
+/* One line for a switch, such as "Scene 3" or "Drive 1 on/off" */
+function footSummary(cat,fn,opt,names){
+  const c=FOOT_CATS[cat];if(!c)return cat==null?'':'Unknown';if(!cat)return'';
+  const f=c[1][fn];if(!f)return c[0];const o=f[1],t=i=>footText(o[i],opt(i),names);
+  if(f[3]||!o.length)return['Utility','Looper'].includes(c[0])?f[0]:c[0]+' '+f[0].toLowerCase();
+  if(cat===4)return fn===0?t(0)+' on/off':fn===1?`${t(0)} ch ${t(1)}`:fn===2?`${t(0)} ch ${t(1)}/${t(2)}`:`${t(0)} ch ${t(1)}`;
+  if(cat===7)return t(0)+(fn?'':' momentary');
+  if(cat===6&&fn===1)return'Master layout';
+  if(f[0].startsWith('Toggle'))return`${c[0]} ${t(0)} / ${t(1)}`;
+  return`${c[0]} ${t(0)}`;
+}

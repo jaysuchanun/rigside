@@ -14,6 +14,7 @@ const dev=new Device(kind=>{
   if(kind==='scene'||kind==='conn')drawScenes();
   if(kind==='names'){clearTimeout(ui.nt);ui.nt=setTimeout(()=>ui.presetList?.(),150);return}
   if(kind==='globals'||kind==='conn'){clearTimeout(ui.gt);ui.gt=setTimeout(drawGlobals,80)}
+  if((kind==='foot'||kind==='conn')&&ui.f){clearTimeout(ui.ft);ui.ft=setTimeout(drawFoot,60)}
   if(ui.dragging)return;
   if(['blocks','scene','conn','preset','tempo'].includes(kind))drawMain();
   if(ui.sheet&&['blocks','values','conn','models'].includes(kind))drawBlock();
@@ -99,7 +100,7 @@ const GROUPS=[eqGroup(1),eqGroup(2),eqGroup(3),{name:'Modeling and mix',pids:[4,
 const gparam=pid=>CATALOG.params.GLOBAL.find(p=>p[0]===pid),EQ_TYPES=['Off','Graphic','Parametric'];
 function drawGlobalTab(){
   return[h('p',{className:'hint',style:'margin-top:4px',textContent:'These settings apply to every preset. Changes take effect straight away.'}),
-    h('div',{style:'margin:0 16px 24px'},...GROUPS.map(g=>h('button',{className:'row list',onclick:()=>openGlobal(g)},h('span',{className:'nm',textContent:g.name}),h('span',{className:'val',textContent:g.out?EQ_TYPES[dev.raw(GLOBAL,g.type)]??'':''}))))];
+    h('div',{style:'margin:0 16px 24px'},h('button',{className:'row list',onclick:openFoot},h('span',{className:'nm',textContent:'Footswitches'}),h('span',{className:'val'})),...GROUPS.map(g=>h('button',{className:'row list',onclick:()=>openGlobal(g)},h('span',{className:'nm',textContent:g.name}),h('span',{className:'val',textContent:g.out?EQ_TYPES[dev.raw(GLOBAL,g.type)]??'':''}))))];
 }
 function watchTab(){dev.watchGlobals(ui.g?ui.g.pids:ui.tab==='global'?GROUPS.filter(g=>g.out).map(g=>g.type):null)}
 function openGlobal(g){closeSheet();ui.g=g;ui.was=null;ui.gsheet=h('section',{className:'sheet block',role:'dialog','aria-label':g.name,style:'--c:#8fc9e8'});document.body.append(ui.gsheet);watchTab();drawGlobals()}
@@ -126,11 +127,52 @@ function drawGlobals(){
     h('div',{className:'scroll'},...kids));
   $('.scroll',sh).scrollTop=top;
 }
+/* --- footswitch editor --- */
+const footCan=()=>dev.kind==='demo'||FOOT_CHECKED;
+const fraw=(k,hold,sw,i=0)=>dev.foot.get(footPid(k,hold,ui.f.layout,sw,i));
+function openFoot(){closeSheet();closeGlobal();ui.f={layout:0,sw:null,hold:0};ui.fsheet=h('section',{className:'sheet block',role:'dialog','aria-label':'Footswitches',style:'--c:#f2d277'});document.body.append(ui.fsheet);if(Object.keys(dev.names).length<500&&dev.kind!=='demo')dev.scanNames();watchFoot();drawFoot()}
+function closeFoot(){if(!ui.f)return;ui.fsheet.remove();ui.f=ui.fsheet=null;dev.watchFoot(null)}
+/* What each switch is for comes first, so a layout shows up quickly and fills in */
+function footPids(sws,layout,opts=5){const l=[],each=(k,i)=>{for(const s of sws)for(const hd of[0,1])l.push(footPid(k,hd,layout,s,i))};each('cat');each('fn');for(let i=0;i<opts;i++)each('opt',i);if(opts===5)each('label');return l}
+function watchFoot(){const f=ui.f;dev.watchFoot(f.sw==null?footPids(span(0,12),f.layout,3):footPids([f.sw],f.layout))}
+const footLine=(hold,sw)=>footSummary(fraw('cat',hold,sw),fraw('fn',hold,sw),i=>fraw('opt',hold,sw,i),dev.names);
+function footSet(hold,sw,cat,fn){const d=FOOT_CATS[cat][1][fn],put=(k,v,i)=>dev.setFoot(footPid(k,hold,ui.f.layout,sw,i),v);
+  put('cat',cat);put('fn',fn);put('label',0);d[1].forEach((o,i)=>{const c=footChoices(o);put('opt',o[1]==='s'?1:/Upper/.test(o[0])?c[c.length-1][0]:/^Second/.test(o[0])?c[1][0]:o[1]==='b'?([...dev.blocks.keys()].find(b=>c.some(x=>x[0]===b))??c[0][0]):c[0][0],i)})}
+function drawFoot(){
+  const f=ui.f;if(!f)return;const sh=ui.fsheet,top=$('.scroll',sh)?.scrollTop||0,kids=[],can=footCan();
+  const lname=f.layout===8?'Master layout':'Layout '+(f.layout+1);
+  if(!can)kids.push(h('p',{className:'hint',style:'padding:0;margin:0 0 12px',textContent:'View only for now. Footswitch changes are still being checked against a real FM9.'}));
+  if(f.sw==null){
+    const ready=span(0,12).every(s=>fraw('cat',0,s)!=null&&fraw('cat',1,s)!=null);
+    if(!ready)kids.push(h('p',{className:'empty',textContent:dev.online?'Reading footswitches from the FM9.':'Connect the FM9 to see its footswitches.'}));
+    else{const grid=l=>h('div',{className:'fgrid'},...l.map(s=>{const c=fraw('cat',0,s),t=footLine(0,s),hd=footLine(1,s);
+        return h('button',{className:'fsw'+(c?'':' none'),style:`--c:${FOOT_COLOR[c]||'#5b606c'}`,'aria-label':`Switch ${s+1}, tap ${t||'nothing'}, hold ${hd||'nothing'}`,onclick:()=>{f.sw=s;f.hold=0;f.was=null;watchFoot();drawFoot();$('.scroll',sh).scrollTop=0}},h('small',{textContent:s+1}),h('b',{textContent:t||'Nothing'}),hd?h('span',{textContent:'Hold: '+hd}):null)}));
+      kids.push(h('h3',{className:'band',style:'margin-top:0',textContent:'Top row'}),grid([6,7,8]),h('h3',{className:'band',textContent:'Bottom row'}),grid(span(0,6)),h('h3',{className:'band',textContent:'View 2'}),grid([9,10,11]),h('p',{className:'hint',style:'padding:0',textContent:'Layouts are shared by every preset. View 2 holds the three switches that do not fit on the FM9 at once.'}))}
+  }else{
+    const s=f.sw,hd=f.hold,pids=footPids([s],f.layout),ready=pids.every(p=>dev.foot.get(p)!=null);
+    if(!ready)kids.push(h('p',{className:'empty',textContent:'Reading this switch.'}));
+    else{
+      if(!f.was)f.was=new Map(pids.map(p=>[p,dev.foot.get(p)]));
+      const changed=[...f.was].some(([p,v])=>dev.foot.get(p)!==v),cat=fraw('cat',hd,s),fn=fraw('fn',hd,s),C=FOOT_CATS[cat],F=C?.[1][fn];
+      const line=(t,v,go)=>can&&go?h('button',{className:'row list',onclick:go},h('span',{className:'nm',textContent:t}),h('span',{className:'val',textContent:v})):h('div',{className:'row',style:'cursor:default'},h('span',{className:'nm',textContent:t}),h('span',{className:'val',style:'display:flex;align-items:center',textContent:v}));
+      if(can)kids.push(h('div',{className:'note'},h('span',{textContent:changed?'Changed for every preset.':'Applies to every preset.'}),changed?h('button',{className:'link',textContent:'Undo changes',onclick:()=>{for(const[p,v]of f.was)if(dev.foot.get(p)!==v)dev.setFoot(p,v)}}):null));
+      kids.push(line('Type',C?C[0]:'Unknown #'+cat,()=>pick('Type',FOOT_CATS.map((c,i)=>[i,c[0]]).filter(([i])=>FOOT_CATS[i][1].some(q=>!q[3])),cat,i=>{if(i!==cat)footSet(hd,s,i,FOOT_CATS[i][1].findIndex(q=>!q[3]))})));
+      if(C&&cat){kids.push(line('Action',F?F[0]:'Unknown #'+fn,()=>pick('Action',C[1].map((q,i)=>[i,q[0]]).filter(([i])=>!C[1][i][3]),fn,i=>{if(i!==fn)footSet(hd,s,cat,i)})));
+        if(F?.[3])kids.push(h('p',{className:'hint',style:'padding:0',textContent:(cat===5&&fn!==3?'This action saves the whole preset when you press the switch. ':'')+'Set the details of this action on the FM9.'}));
+        F?.[1].forEach((o,i)=>{const v=fraw('opt',hd,s,i);kids.push(line(o[0],footText(o,v,dev.names),()=>pick(o[0],()=>footChoices(o,dev.names),v,x=>dev.setFoot(footPid('opt',hd,f.layout,s,i),x))))});
+        if(F?.[2].length&&!F[3]){const v=fraw('label',hd,s);kids.push(line('Label on FM9',F[2][v]??'#'+v,()=>pick('Label on FM9',F[2].map((t,i)=>[i,t]).filter(c=>c[1]!=='Custom'),v,x=>dev.setFoot(footPid('label',hd,f.layout,s),x))))}}
+    }
+  }
+  sh.replaceChildren(h('div',{className:'bar'},f.sw==null?null:h('button',{className:'close',style:'padding:0 12px 0 0','aria-label':'Back to all switches',textContent:'‹ Back',onclick:()=>{f.sw=null;watchFoot();drawFoot()}}),h('h1',{textContent:f.sw==null?'Footswitches':`${f.layout===8?'Master':'Layout '+(f.layout+1)}, switch ${f.sw+1}`}),h('button',{className:'close',textContent:'Done',onclick:closeFoot})),h('div',{className:'strip'}),
+    h('div',{className:'ctl'},f.sw==null?h('div',{className:'seg',role:'group','aria-label':'Layout'},...span(0,9).map(i=>h('button',{textContent:i===8?'M':i+1,'aria-label':i===8?'Master layout':'Layout '+(i+1),'aria-pressed':f.layout===i,onclick:()=>{f.layout=i;watchFoot();drawFoot()}}))):h('div',{className:'seg',role:'group','aria-label':'Press'},...['Tap','Hold'].map((t,i)=>h('button',{textContent:t,'aria-pressed':f.hold===i,onclick:()=>{f.hold=i;drawFoot()}})))),
+    h('div',{className:'scroll'},f.sw==null?h('p',{className:'band',style:'margin:0 0 10px;color:var(--ink);font-size:20px',textContent:lname}):null,...kids));
+  $('.scroll',sh).scrollTop=top;
+}
 /* iOS drops the first tap after a touch drag when the touched row was redrawn, unless the page itself listens for touches. */
 for(const t of['pointerdown','pointerup','pointercancel','click'])addEventListener(t,()=>{},true);
 /* --- block editor --- */
 function openBlock(id){closeSheet();dev.open=id;ui.more=false;ui.filter='';dev.read(id);if(blockInfo(id).fam==='NAM')dev.readModels(id);ui.sheet=h('section',{className:'sheet block',role:'dialog','aria-label':blockInfo(id).name});document.body.append(ui.sheet);drawBlock()}
-function closeSheet(){closeGlobal();dev.open=null;ui.sheet?.remove();ui.sheet=null}
+function closeSheet(){closeGlobal();closeFoot();dev.open=null;ui.sheet?.remove();ui.sheet=null}
 function drawBlock(){
   const id=dev.open,s=dev.blocks.get(id),b=blockInfo(id);if(!s){closeSheet();return}
   const sh=ui.sheet,top=$('.scroll',sh)?.scrollTop||0,foc=document.activeElement?.classList.contains('search')&&sh.contains(document.activeElement),caret=foc?document.activeElement.selectionStart:0;

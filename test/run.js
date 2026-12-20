@@ -1,6 +1,6 @@
 /* Checks message building, value conversion and a full round trip with the simulator. */
 const fs=require('fs'),path=require('path'),assert=require('assert');const S=f=>fs.readFileSync(path.join(__dirname,'../src',f),'utf8');
-const X=new Function('window','navigator','document','localStorage',S('catalog.js')+S('proto.js')+S('sim.js')+S('device.js')+';return{CATALOG,parse,Cmd,P,Device,blockInfo,frame,Simulator,Transports,namParams}')({}, {}, {hidden:false}, {getItem:()=>null,setItem(){}});
+const X=new Function('window','navigator','document','localStorage',S('catalog.js')+S('proto.js')+S('foot.js')+S('sim.js')+S('device.js')+';return{CATALOG,parse,Cmd,P,Device,blockInfo,frame,Simulator,Transports,namParams,footPid,footChoices,footSummary,footText,FOOT_CATS}')({}, {}, {hidden:false}, {getItem:()=>null,setItem(){}});
 const hex=a=>a.map(x=>x.toString(16).padStart(2,'0')).join(' ').toUpperCase();
 let n=0;const ok=(d,f)=>{f();n++;console.log('ok  '+d)};
 const row=(f,p)=>X.CATALOG.params[f].find(r=>r[0]===p);
@@ -30,4 +30,10 @@ ok('every control converts display -> wire -> display',()=>{for(const f in X.CAT
     assert.deepEqual([55,56,57,137,140].map(p=>gr(p)[1]),['Input 1 Sensitivity','Input 2 Sensitivity','Input 3 Sensitivity','USB 1/2','USB 7/8']);assert.equal(X.P.toDisplay(gr(82),300),300)});
   const dirty=d.dirty;d.watchGlobals([8661,8675,18,82]);await w(400);d.setKnob(1,gr(8675),-3.5);d.setList(1,8661,1);d.setKnob(1,gr(82),300);await w(3800);
   ok('global: changes survive a read-back and leave the preset alone',()=>{assert.equal(X.P.toDisplay(gr(8675),d.raw(1,8675)).toFixed(2),'-3.50');assert.equal(d.raw(1,8661),1);assert.equal(d.raw(1,82),300);assert.equal(d.dirty,dirty)});
+  ok('footswitches: every switch has its own numbers, in the FM9 table order',()=>{assert.deepEqual([X.footPid('cat',0,0,0),X.footPid('fn',0,0,0),X.footPid('label',0,0,0),X.footPid('opt',0,0,0),X.footPid('cat',1,0,0),X.footPid('fn',1,0,0),X.footPid('label',1,0,0),X.footPid('opt',1,0,0)],[0,108,216,324,972,1080,1188,1296]);
+    const all=new Set;let c=0;for(const hd of[0,1])for(let l=0;l<9;l++)for(let s=0;s<12;s++){for(const k of['cat','fn','label']){all.add(X.footPid(k,hd,l,s));c++}for(let i=0;i<6;i++){all.add(X.footPid('opt',hd,l,s,i));c++}}assert.equal(all.size,c);assert.equal(Math.max(...all),1943);assert.equal(X.FOOT_CATS.length,14);
+    for(const[,fs]of X.FOOT_CATS)for(const[name,ops]of fs){assert(ops.length<=5,name);for(const o of ops){const ch=X.footChoices(o);assert(ch.length>1,name);assert.equal(new Set(ch.map(x=>x[0])).size,ch.length)}}});
+  ok('footswitches: summaries read naturally',()=>{const z=(c,f,...o)=>X.footSummary(c,f,i=>o[i],{4:'Plexi'});assert.equal(z(4,0,118),'Drive 1 on/off');assert.equal(z(4,2,118,0,1),'Drive 1 ch A/B');assert.equal(z(2,0,4),'Preset 004 Plexi');assert.equal(z(2,4,0xffff),'Preset −1');assert.equal(z(5,1),'Tap tempo');assert.equal(z(0,0),'')});
+  const fd=d.dirty,A=X.footPid('opt',0,2,8,0),C=X.footPid('cat',1,1,8);d.watchFoot([A,C]);await w(400);const a0=d.foot.get(A);d.setFoot(A,0xfffe);d.setFoot(C,3);await w(5200);
+  ok('footswitches: changes, including negative steps, survive a read-back and leave the preset alone',()=>{assert.equal(a0,1);assert.equal(d.foot.get(A),0xfffe);assert.equal(d.foot.get(C),3);assert.equal(d.dirty,fd)});
   console.log(n+' checks passed');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});
