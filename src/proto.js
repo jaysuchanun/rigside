@@ -80,5 +80,8 @@ const P={
     if(u==='%')d=1;if(u==='Hz')d=v<10?2:v<100?1:0;if(u==='ms')d=v<100?1:0;
     const s=v.toFixed(d);return(Number(s)===0?s.replace('-',''):s)+(u?(u==='%'||u==='°'?u:' '+u):'')}
 };
+/* The NAM block's EQ sliders (controls 23 up) sit at different frequencies for each EQ Type; 5 Band uses only the first five. */
+const NAM_EQ=[['80 Hz','160 Hz','320 Hz','640 Hz','1.25 kHz','2.5 kHz','5 kHz','10 kHz'],['80 Hz','240 Hz','750 Hz','2.2 kHz','6.6 kHz']];
+const namParams=(ps,eqType)=>{const f=NAM_EQ[eqType]||NAM_EQ[0];return ps.filter(p=>p[0]<23||p[0]>30||f[p[0]-23]).map(p=>p[0]<23||p[0]>30?p:[p[0],'EQ '+f[p[0]-23],...p.slice(2)])};
 const BLOCK_BY_ID={};CATALOG.blocks.forEach(([fam,first,n,name,short])=>{for(let i=0;i<n;i++)BLOCK_BY_ID[first+i]={id:first+i,fam,name:n>1?`${name} ${i+1}`:name,short,inst:i+1}});
 const blockInfo=id=>BLOCK_BY_ID[id]||{id,fam:null,name:`Block ${id}`,short:`#${id}`,inst:1};

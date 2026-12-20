@@ -97,7 +97,7 @@ function drawBlock(){
   const id=dev.open,s=dev.blocks.get(id),b=blockInfo(id);if(!s){closeSheet();return}
   const sh=ui.sheet,top=$('.scroll',sh)?.scrollTop||0,foc=document.activeElement?.classList.contains('search')&&sh.contains(document.activeElement),caret=foc?document.activeElement.selectionStart:0;
   sh.style.setProperty('--c',tape(b.fam));
-  const all=CATALOG.params[b.fam]||[],st=dev.stride(id),ok=all.filter(p=>p[0]<st),want=MAIN[b.fam]||all.slice(0,8).map(p=>p[0]);
+  const all=CATALOG.params[b.fam]||[],st=dev.stride(id),ok=(b.fam==='NAM'?namParams(all,dev.raw(id,31)):all).filter(p=>p[0]<st),want=MAIN[b.fam]||all.slice(0,8).map(p=>p[0]);
   const main=want.map(i=>ok.find(p=>p[0]===i)).filter(Boolean),f=(ui.filter||'').toLowerCase(),rest=ok.filter(p=>!want.includes(p[0])&&(!f||p[1].toLowerCase().includes(f)));
   const kids=[];
   if(!dev.values.has(id))kids.push(h('p',{className:'empty',textContent:'Reading settings from the FM9.'}));
