@@ -15,7 +15,7 @@ class Simulator{
   footVal(pid){if(!this.foot){this.foot={};const put=(l,s,hold,c,f,...o)=>{const a=(k,v,i)=>this.foot[footPid(k,hold,l,s,i)]=v;a('cat',c);a('fn',f);o.forEach((v,i)=>a('opt',v&0xffff,i))},n=v=>v-FOOT_FIRST;
       for(let i=0;i<8;i++){put(0,i,0,3,0,n(i+1),0);put(2,i,0,2,0,i,0);put(8,i,0,6,0,n(i+1),n(1))}
       put(0,8,0,5,1);put(0,8,1,5,0);put(0,9,0,6,1,n(1));put(0,0,1,3,1,n(1),n(5));put(2,8,0,2,4,1,0,0,511);
-      [118,78,70,66,50].forEach((b,i)=>{put(1,i,0,4,0,b);put(1,i,1,4,2,b,0,1)});put(1,5,0,4,1,58,1,1);put(1,6,0,7,1,0);put(1,7,0,8,0);put(1,8,0,8,1);put(3,0,0,5,2)}
+      [11,4,9,68,32].forEach((b,i)=>{put(1,i,0,4,0,b);put(1,i,1,4,2,b,0,1)});put(1,5,0,4,1,0,1,1);put(1,6,0,7,1,0);put(1,7,0,8,0);put(1,8,0,8,1);put(3,0,0,5,2)}
     return this.foot[pid]??0}
   out(fn,p=[]){const m=frame(fn,p);setTimeout(()=>this.rx(m),4)}
   pad(s){return[...Array(32)].map((_,i)=>i<s.length?s.charCodeAt(i):32)}

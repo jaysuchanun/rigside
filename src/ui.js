@@ -137,7 +137,7 @@ function footPids(sws,layout,opts=5){const l=[],each=(k,i)=>{for(const s of sws)
 function watchFoot(){const f=ui.f;dev.watchFoot(f.sw==null?footPids(span(0,12),f.layout,3):footPids([f.sw],f.layout))}
 const footLine=(hold,sw)=>footSummary(fraw('cat',hold,sw),fraw('fn',hold,sw),i=>fraw('opt',hold,sw,i),dev.names);
 function footSet(hold,sw,cat,fn){const d=FOOT_CATS[cat][1][fn],put=(k,v,i)=>dev.setFoot(footPid(k,hold,ui.f.layout,sw,i),v);
-  put('cat',cat);put('fn',fn);put('label',0);d[1].forEach((o,i)=>{const c=footChoices(o);put('opt',o[1]==='s'?1:/Upper/.test(o[0])?c[c.length-1][0]:/^Second/.test(o[0])?c[1][0]:o[1]==='b'?([...dev.blocks.keys()].find(b=>c.some(x=>x[0]===b))??c[0][0]):c[0][0],i)})}
+  put('cat',cat);put('fn',fn);put('label',0);d[1].forEach((o,i)=>{const c=footChoices(o);put('opt',o[1]==='s'?1:/Upper/.test(o[0])?c[c.length-1][0]:/^Second/.test(o[0])?c[1][0]:o[1]==='b'?Math.max(0,FOOT_FX.findIndex(b=>dev.blocks.has(b))):c[0][0],i)})}
 function drawFoot(){
   const f=ui.f;if(!f)return;const sh=ui.fsheet,top=$('.scroll',sh)?.scrollTop||0,kids=[],can=footCan();
   const lname=f.layout===8?'Master layout':'Layout '+(f.layout+1);

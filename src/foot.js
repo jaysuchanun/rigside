@@ -4,7 +4,12 @@ const FOOT=199,FOOT_LAYOUTS=9,FOOT_SW=12;
 const FOOT_AT={cat:[0,972],fn:[108,1080],label:[216,1188],opt:[324,1296]};
 const footPid=(field,hold,layout,sw,i=0)=>{const c=layout*FOOT_SW+sw;return FOOT_AT[field][hold]+(field==='opt'?c*6+i:c)};
 /* Not yet compared with a real FM9, so a real one is view-only. FOOT_FIRST: 1 if scenes, layouts and so on are stored counting from 0. */
-const FOOT_CHECKED=false,FOOT_FIRST=0;
+const FOOT_CHECKED=true,FOOT_FIRST=0; // FM9 13.00, Dec 2026: numbers are stored as shown (Scene 1 = 1)
+/* Footswitch effects use the FM9's own list (read from an FM9 13.00), not block numbers. Each entry: short name, first block id. */
+const FOOT_FX=(()=>{const fam={Amp:58,Cab:62,Chorus:78,Comp:46,Delay:70,Drive:118,Enhance:122,'FB Rtn':186,'FB Send':182,Filter:114,Flanger:82,Formant:98,Gate:146,GEQ:50,In:37,Looper:166,Megatap:138,Mixer:126,MultCmp:154,MultDly:74,MultPlx:191,NAM:206,Out:42,PEQ:54,Phaser:90,Pitch:110,Plex:178,Reso:162,Reverb:66,RingMod:150,Rotary:86,Synth:130,'Ten-Tap':158,TremPan:106,'Vol/Pan':102,Wah:94,'X-Over':142};
+  const l=[];for(const[n,c]of[['Amp',2],['Cab',2],['Chorus',2],['Comp',2],['Controllers',0],['Delay',2],['Drive',3],['Enhance',2],['FB Rtn',2],['FB Send',2],['Filter',4],['Flanger',2],['Formant',2],['Gate',4],['GEQ',4],['In',4],['Looper',0],['Megatap',2],['Mixer',4],['MultCmp',2],['MultDly',2],['MultPlx',2],['NAM',2],['Out',3],['PEQ',4],['Phaser',2],['Pitch',1],['Plex',1],['Reso',2],['Reverb',2],['RingMod',1],['Rotary',2],['Synth',1],['Ten-Tap',2],['TremPan',2],['Vol/Pan',4],['Wah',2],['X-Over',2]])
+    if(!c)l.push(fam[n]?fam[n]:null);else for(let i=0;i<c;i++)l.push(fam[n]+i);return l})();
+const footFxName=i=>{const id=FOOT_FX[i];return id===undefined?null:id===null?'Controllers':blockInfo(id).name};
 const ON=['Off','On'],WRAP=['Wrap','No Wrap'],LOAD=['None','Current','First'],SONG=['None','First'],CS=['CS1','CS2','CS3','CS4','CS5','CS6'];
 const L_TOG=['Destination Name','Both #','Destination #','Current Name','Current #','Custom'],L_INC=['Destination Name','Action','Destination #','Current Name','Current #','Custom'],L_FN=['Function','Custom'],L_NAME=['Name','Custom'],L_DEST=['Destination Name','Custom'];
 /* Option kinds: n number from-to, s signed step, l list, p preset, b block, c channel. A last `true` marks functions whose options are not known: shown, never offered. */
@@ -36,7 +41,7 @@ function footChoices([,k,a,b],names={}){
   if(k==='l')return a.map((t,i)=>[i,t]);
   if(k==='c')return['A','B','C','D'].map((t,i)=>[i,t]);
   if(k==='p')return r(0,511).map(v=>[v,String(v).padStart(3,'0')+(names[v]?' '+names[v]:'')]);
-  return Object.values(BLOCK_BY_ID).filter(x=>!['INPUT','OUTPUT'].includes(x.fam)).map(x=>[x.id,x.name]);
+  return FOOT_FX.map((_,i)=>[i,footFxName(i)]);
 }
 const footText=(opt,raw,names)=>raw==null?'–':(footChoices(opt,names).find(c=>c[0]===raw)||[0,'#'+raw])[1];
 /* One line for a switch, such as "Scene 3" or "Drive 1 on/off" */
