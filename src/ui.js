@@ -41,14 +41,22 @@ function holdable(el,tap,hold){let t,held;el.addEventListener('pointerdown',()=>
 const typeName=id=>{const b=blockInfo(id),pid=(MAIN[b.fam]||[])[0],p=(CATALOG.params[b.fam]||[]).find(q=>q[0]===pid);const r=dev.raw(id,pid);return p&&p[2]&&r!=null?CATALOG.enums[p[3]][r]:''};
 function drawChain(){
   if(!dev.grid.length)return[h('p',{className:'empty',textContent:'This preset has no blocks yet. Build the layout on the FM9, then edit the sound here.'})];
-  const W=78,H=62,gx=26,gy=20,wide=$('#main').clientWidth-32;
+  let W=78,H=62;const gx=26,gy=20,wide=$('#main').clientWidth-32,tall=innerHeight>innerWidth||innerWidth<600;
   const straight=new Set(dev.grid.map(c=>c.c)).size===dev.grid.length; // no parallel paths: wrap like text
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');let d='',bw,bh,at;
   if(straight){
-    const list=dev.grid.filter(c=>!c.shunt).sort((a,b)=>a.c-b.c),per=Math.max(2,Math.floor((wide+18)/(W+18))),g=per>1?Math.min(40,(wide-per*W)/(per-1)):18;
+    const list=dev.grid.filter(c=>!c.shunt).sort((a,b)=>a.c-b.c),per=Math.max(2,Math.floor(tall?(wide+16)/86:(wide+18)/(W+18))),g=tall?16:Math.min(40,(wide-per*W)/(per-1));if(tall)W=Math.floor((wide-(per-1)*g)/per);
     at=new Map(list.map((c,i)=>[c,[(i%per)*(W+g),Math.floor(i/per)*(H+gy)]]));bw=wide;bh=Math.ceil(list.length/per)*(H+gy)-gy;
     const linked=c=>c.from.length>0;
     list.forEach((c,i)=>{if(!i||!linked(c))return;const[x,y]=at.get(c),m=y+H/2;if(i%per)d+=`M${x-g} ${m}h${g}`;else{const[px,py]=at.get(list[i-1]);d+=`M${px+W/2} ${py+H}v${gy/2}H${W/2}v${gy/2}`}});
+  }else if(tall){
+    /* Upright phone: the signal runs top to bottom and parallel paths sit side by side, so nothing scrolls sideways. */
+    const rows=[...new Set(dev.grid.map(c=>c.r))].sort((a,b)=>a-b),n=rows.length,g=n>4?6:12,cols=Math.max(...dev.grid.map(c=>c.c))+1,vy=18,tops=[],hs=[];
+    W=Math.min(120,Math.floor((wide-(n-1)*g)/n));H=54;
+    let y=0;for(let c=0;c<cols;c++){tops[c]=y;hs[c]=dev.grid.some(q=>q.c===c&&!q.shunt)?H:0;y+=hs[c]+vy}
+    const x0=(wide-(n*W+(n-1)*g))/2,X=r=>x0+rows.indexOf(r)*(W+g);
+    at=new Map(dev.grid.map(c=>[c,[X(c.r),tops[c.c]]]));bw=wide;bh=y-vy;
+    for(const c of dev.grid){const x2=X(c.r)+W/2,y2=tops[c.c];for(const s of c.from)if(rows.includes(s)&&c.c){const x1=X(s)+W/2,y1=y2-vy;d+=`M${x1} ${y1}C${x1} ${y1+vy/2} ${x2} ${y2-vy/2} ${x2} ${y2}`}if(c.shunt)d+=`M${x2} ${y2}v${hs[c.c]}`}
   }else{
     const rows=[...new Set(dev.grid.map(c=>c.r))].sort((a,b)=>a-b),R=r=>rows.indexOf(r)*(H+gy),C=c=>c*(W+gx);
     at=new Map(dev.grid.map(c=>[c,[C(c.c),R(c.r)]]));bw=(Math.max(...dev.grid.map(c=>c.c))+1)*(W+gx)-gx;bh=rows.length*(H+gy)-gy;
@@ -56,8 +64,8 @@ function drawChain(){
   }
   svg.setAttribute('width',bw);svg.setAttribute('height',bh);
   svg.innerHTML=`<path d="${d}" fill="none" stroke="#7b808c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const els=dev.grid.filter(c=>!c.shunt).map(c=>{const b=blockInfo(c.id),s=dev.blocks.get(c.id)||{},el=h('button',{className:'blk'+(s.bypassed?' off':''),style:`left:${at.get(c)[0]}px;top:${at.get(c)[1]}px;--c:${tape(b.fam)}`,'aria-label':`${b.name}, ${s.bypassed?'bypassed':'on'}`},
-      h('span',{className:'tape',textContent:b.short+(b.inst>1||['FUZZ','DISTORT'].includes(b.fam)?' '+b.inst:'')}),h('span',{className:'meta'},s.channels>1?'Ch '+'ABCD'[s.channel]:'',s.bypassed?h('span',{textContent:'Off'}):null));
+  const els=dev.grid.filter(c=>!c.shunt).map(c=>{const b=blockInfo(c.id),s=dev.blocks.get(c.id)||{},el=h('button',{className:'blk'+(s.bypassed?' off':'')+(W<70?' slim':''),style:`left:${at.get(c)[0]}px;top:${at.get(c)[1]}px;width:${W}px;height:${H}px;--c:${tape(b.fam)}`,'aria-label':`${b.name}, ${s.bypassed?'bypassed':'on'}`},
+      h('span',{className:'tape',textContent:b.short+(b.inst>1||['FUZZ','DISTORT'].includes(b.fam)?' '+b.inst:'')}),h('span',{className:'meta'},s.channels>1?(W<70?'':'Ch ')+'ABCD'[s.channel]:'',s.bypassed?h('span',{textContent:'Off'}):null));
     holdable(el,()=>openBlock(c.id),()=>dev.setBypass(c.id,!s.bypassed));return el});
   return[h('div',{className:'board',style:`width:${bw}px;height:${bh}px`},svg,...els),h('p',{className:'hint',style:'position:sticky;left:16px;width:calc(100vw - 32px)',textContent:'Tap a block to edit it. Hold to switch it on or off.'})];
 }
