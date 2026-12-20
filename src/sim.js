@@ -10,7 +10,7 @@ class Simulator{
     this.vals={};for(const b of this.blocks){const fam=blockInfo(b.id).fam,ps=CATALOG.params[fam],st=Math.max(...ps.map(p=>p[0]))+1,a=[];
       for(let c=0;c<4;c++)for(let i=0;i<st;i++){const p=ps.find(q=>q[0]===i);let v=0;if(p){if(p[2])v=i===10||i===0?(c*7+n*3+3)%CATALOG.enums[p[3]].length:0;
         else if(/Level|Gain \d|Band/.test(p[1]))v=P.toRaw(p,0);else if(/Balance|Pan/.test(p[1]))v=P.toRaw(p,0);else v=P.toRaw(p,P.toDisplay(p,p[7]?(p[3]+p[4])/2:WIRE_MAX*(.35+((i*37+c*13+n*5)%40)/100)))}a.push(v)}this.vals[b.id]=a}}
-  global(pid){this.glob??={8661:2,8662:1};if(this.glob[pid]==null){const p=CATALOG.params.GLOBAL.find(q=>q[0]===pid);this.glob[pid]=!p||p[2]?0:p[1]==='Frequency'?P.toRaw(p,[100,400,800,1600,3200][(pid-8664)%15]):p[1]==='Q'?P.toRaw(p,.707):WIRE_MAX/2}return this.glob[pid]}
+  global(pid){this.glob??={8661:2,8662:1};if(this.glob[pid]==null){const p=CATALOG.params.GLOBAL.find(q=>q[0]===pid);this.glob[pid]=!p||p[2]||p[7]?0:p[1]==='Frequency'?P.toRaw(p,[100,400,800,1600,3200][(pid-8664)%15]):p[1]==='Q'?P.toRaw(p,.707):WIRE_MAX/2}return this.glob[pid]}
   out(fn,p=[]){const m=frame(fn,p);setTimeout(()=>this.rx(m),4)}
   pad(s){return[...Array(32)].map((_,i)=>i<s.length?s.charCodeAt(i):32)}
   receive(m){const fn=m[5],p=m.slice(6,-2),q=p[0]===127,id=d14(p[0],p[1]),b=this.blocks.find(x=>x.id===id);
@@ -32,7 +32,7 @@ class Simulator{
     if(p[0]===0x2E){const body=Array(745).fill(0),set=(bit,n,v)=>{for(let i=0;i<n;i++)if(v>>(n-1-i)&1){const k=bit+i;body[((k/7)|0)+356]|=1<<(6-k%7)}};body[0]=0x2E;
       for(const c of this.cells){const b=42+c.c*192+c.r*32;set(b,12,c.id<<1);set(b+20,8,c.from.reduce((a,s)=>a|1<<(s+1),0))}return this.out(1,body)}
     if(p[0]===0x1B){const v=this.global(pid);return this.out(1,[...p.slice(0,6),v&127,v>>7&127,v>>14&3,0,0,0,0,0,0])}
-    if((p[0]===0x52||p[0]===0x09)&&id===1){const u=p.slice(6,11).reduce((a,x,i)=>(a|(x<<(7*i)))>>>0,0),f=new Float32Array(new Uint32Array([u]).buffer)[0];this.glob[pid]=p[0]===0x52?Math.round(f*WIRE_MAX):f;return}
+    if((p[0]===0x52||p[0]===0x09)&&id===1){const u=p.slice(6,11).reduce((a,x,i)=>(a|(x<<(7*i)))>>>0,0),f=new Float32Array(new Uint32Array([u]).buffer)[0];const g=CATALOG.params.GLOBAL.find(q=>q[0]===pid);this.glob[pid]=p[0]===0x09?f:g[7]?Math.round(g[3]+f*(g[4]-g[3])):Math.round(f*WIRE_MAX);return}
     if(p[0]===0x27)return this.load(d14(p[6],p[7]));
     if(p[0]===0x52||p[0]===0x09){const u=p.slice(6,11).reduce((a,x,i)=>(a|(x<<(7*i)))>>>0,0),f=new Float32Array(new Uint32Array([u]).buffer)[0],b=this.blocks.find(x=>x.id===id);if(!b)return;
       const a=this.vals[id],st=a.length/4,row=CATALOG.params[blockInfo(id).fam].find(q=>q[0]===pid);let v=f;if(p[0]===0x52)v=row[7]?Math.round(row[3]+f*(row[4]-row[3]))&0xffff:Math.round(f*WIRE_MAX);

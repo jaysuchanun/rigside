@@ -28,7 +28,7 @@ Task { @MainActor in
     _ = await js("openBlock(\(id))"); _ = await wait(id == 206 ? 3.5 : 1.5)
     if id == 206 { print(await js("return JSON.stringify(dev.models)") ?? "nil") }
     print(await js("return blockInfo(dev.open).name+': '+[...document.querySelectorAll('.sheet .row')].map(r=>r.querySelector('.nm').textContent+'='+r.querySelector('.val').textContent).join(', ')") ?? "nil"); await shot(n) }
-  for g in 0..<6 {
+  for g in 0..<8 {
     _ = await js("if(\(g)==0)document.querySelector('[data-t=global]').click();openGlobal(GROUPS[\(g)])"); _ = await wait(1.2)
     print(await js("return ui.g.name+': '+[...ui.gsheet.querySelectorAll('[aria-pressed=true],.band,.row')].map(r=>r.querySelector('.nm')?r.querySelector('.nm').textContent+'='+r.querySelector('.val').textContent:r.textContent).join(', ')") ?? "nil") }
   _ = await js("closeGlobal()"); _ = await wait(0.6); await shot("global")

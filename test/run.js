@@ -26,6 +26,8 @@ ok('every control converts display -> wire -> display',()=>{for(const f in X.CAT
     assert.deepEqual([8664,8669,8674,8679,8684,8689,8694,8699,8704,8708].map(p=>gr(p)[1]),['Frequency','Q','Gain','Frequency','Q','Gain','Frequency','Q','Gain','Gain']);assert.equal(gr(8664)[4],2000);assert.equal(gr(8668)[3],200);
     const ids=X.CATALOG.params.GLOBAL.map(p=>p[0]);assert.equal(new Set(ids).size,ids.length);
     for(const[p,raw,t]of[[8664,22903,'100.0 Hz'],[8668,55670,'10.00 kHz'],[8669,27833,'0.707'],[8674,0,'-20.00 dB'],[1,32767,'100.0%'],[5,32767,'440.0 Hz']])assert.equal(X.P.format(gr(p),X.P.toDisplay(gr(p),raw)),t)});
-  const dirty=d.dirty;d.watchGlobals([8661,8675,18]);await w(400);d.setKnob(1,gr(8675),-3.5);d.setList(1,8661,1);await w(3800);
-  ok('global: changes survive a read-back and leave the preset alone',()=>{assert.equal(X.P.toDisplay(gr(8675),d.raw(1,8675)).toFixed(2),'-3.50');assert.equal(d.raw(1,8661),1);assert.equal(d.dirty,dirty)});
+  ok('global: input and MIDI settings match the FM9 definitions',()=>{const en=p=>X.CATALOG.enums[gr(p)[3]];assert.equal(en(79).length,17);assert.equal(en(79)[16],'OMNI');assert.equal(en(84).length,18);assert.equal(en(84)[1],'CHAN 1');assert.equal(en(84)[17],'OMNI');assert.deepEqual(en(14904),['OFF','MIDI','USB','BOTH']);
+    assert.deepEqual([55,56,57,137,140].map(p=>gr(p)[1]),['Input 1 Sensitivity','Input 2 Sensitivity','Input 3 Sensitivity','USB 1/2','USB 7/8']);assert.equal(X.P.toDisplay(gr(82),300),300)});
+  const dirty=d.dirty;d.watchGlobals([8661,8675,18,82]);await w(400);d.setKnob(1,gr(8675),-3.5);d.setList(1,8661,1);d.setKnob(1,gr(82),300);await w(3800);
+  ok('global: changes survive a read-back and leave the preset alone',()=>{assert.equal(X.P.toDisplay(gr(8675),d.raw(1,8675)).toFixed(2),'-3.50');assert.equal(d.raw(1,8661),1);assert.equal(d.raw(1,82),300);assert.equal(d.dirty,dirty)});
   console.log(n+' checks passed');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});

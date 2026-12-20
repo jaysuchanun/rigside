@@ -94,7 +94,8 @@ function ask(title,body,yes,input){return new Promise(res=>{const inp=input!=nul
 /* --- global settings --- */
 const span=(a,n)=>[...Array(n)].map((_,i)=>a+i);
 const eqGroup=o=>({name:`Output ${o} EQ`,out:o,type:8660+o,pids:[8660+o,...span(4+11*o,11),...span(8664+15*(o-1),15)]});
-const GROUPS=[eqGroup(1),eqGroup(2),eqGroup(3),{name:'Modeling and mix',pids:[4,3,1,2,50,7]},{name:'Output setup',pids:[59,67,63,60,68,64,71,61,69,65,116]},{name:'Tuner, tempo and scenes',pids:[5,6,51,119]}];
+const parts=(name,sections)=>({name,sections,pids:sections.flatMap(s=>s[1])});
+const GROUPS=[eqGroup(1),eqGroup(2),eqGroup(3),{name:'Modeling and mix',pids:[4,3,1,2,50,7]},{name:'Output setup',pids:[59,67,63,60,68,64,71,61,69,65,116]},parts('Input levels',[['Analog inputs',[8709,55,56,57]],['Digital inputs',[137,138,139,140,145]]]),parts('MIDI',[['General',[79,83,107,118,127]],['Clock',[14903,14904]],['Program change',[80,81,84,82]]]),{name:'Tuner, tempo and scenes',pids:[5,6,51,119]}];
 const gparam=pid=>CATALOG.params.GLOBAL.find(p=>p[0]===pid),EQ_TYPES=['Off','Graphic','Parametric'];
 function drawGlobalTab(){
   return[h('p',{className:'hint',style:'margin-top:4px',textContent:'These settings apply to every preset. Changes take effect straight away.'}),
@@ -113,7 +114,8 @@ function drawGlobals(){
   if(!ready)kids.push(h('p',{className:'empty',textContent:dev.online?'Reading settings from the FM9.':'Connect the FM9 to see these settings.'}));
   else{
     kids.push(h('div',{className:'note'},h('span',{textContent:changed?'Changed for every preset.':'Applies to every preset.'}),changed?h('button',{className:'link',textContent:'Undo changes',onclick:undoGlobal}):null));
-    if(!g.out)kids.push(...g.pids.map(r));
+    if(g.sections)for(const[t,l]of g.sections)kids.push(h('h3',{className:'band',textContent:t}),...l.map(r));
+    else if(!g.out)kids.push(...g.pids.map(r));
     else if(type===0)kids.push(h('p',{className:'empty',style:'padding:16px 0',textContent:'This EQ is off. Choose Graphic or Parametric to use it.'}));
     else{kids.push(r(14+11*g.out));
       if(type===1)kids.push(...span(4+11*g.out,10).map(r));
