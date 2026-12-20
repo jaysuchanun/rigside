@@ -7,7 +7,9 @@ class Simulator{
     if(n===3)lay[3][0]=206; // one demo preset uses a NAM block
     this.cells=lay.map(([id,c,r])=>({id,c,r,from:c===0?[]:c===7?[1,3]:[2]}));
     this.blocks=lay.map(([id])=>({id,channels:4,by:Array.from({length:8},(_,s)=>id===118?s===0||s===5:id===78?s%2===0:id===70?s<4:false),ch:Array.from({length:8},(_,s)=>id===58?Math.min(3,s>>1):0)}));
-    this.vals={};for(const b of this.blocks){const fam=blockInfo(b.id).fam,ps=CATALOG.params[fam],st=Math.max(...ps.map(p=>p[0]))+1,a=[];
+    const pp=Array(1525).fill(0);for(let i=0;i<108;i++)pp[PP_MAP+i]=65535; // demo preset switch: Drive 1 named "Klon" on switch 6
+    if(n===0){pp[PP_MAP+5]=0;pp[ppPid('cat',0,0)]=4;pp[ppPid('label',0,0)]=4;pp[ppPid('opt',0,0)]=11;[...'Klon'].forEach((c,i)=>pp[ppPid('text',0,0,i)]=c.charCodeAt(0));pp[ppPid('cat',1,0)]=4;pp[ppPid('opt',1,0)]=9;pp[PP_COLOR]=2}
+    this.vals={200:pp};for(const b of this.blocks){const fam=blockInfo(b.id).fam,ps=CATALOG.params[fam],st=Math.max(...ps.map(p=>p[0]))+1,a=[];
       for(let c=0;c<4;c++)for(let i=0;i<st;i++){const p=ps.find(q=>q[0]===i);let v=0;if(p){if(p[2])v=i===10||i===0?(c*7+n*3+3)%CATALOG.enums[p[3]].length:0;
         else if(/Level|Gain \d|Band/.test(p[1]))v=P.toRaw(p,0);else if(/Balance|Pan/.test(p[1]))v=P.toRaw(p,0);else v=P.toRaw(p,P.toDisplay(p,p[7]?(p[3]+p[4])/2:WIRE_MAX*(.35+((i*37+c*13+n*5)%40)/100)))}a.push(v)}this.vals[b.id]=a}}
   global(pid){this.glob??={8661:2,8662:1};if(this.glob[pid]==null){const p=CATALOG.params.GLOBAL.find(q=>q[0]===pid);this.glob[pid]=!p||p[2]||p[7]?0:p[1]==='Frequency'?P.toRaw(p,[100,400,800,1600,3200][(pid-8664)%15]):p[1]==='Q'?P.toRaw(p,.707):WIRE_MAX/2}return this.glob[pid]}

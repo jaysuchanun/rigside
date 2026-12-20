@@ -44,6 +44,18 @@ function footChoices([,k,a,b],names={}){
   return FOOT_FX.map((_,i)=>[i,footFxName(i)]);
 }
 const footText=(opt,raw,names)=>raw==null?'–':(footChoices(opt,names).find(c=>c[0]===raw)||[0,'#'+raw])[1];
+/* Per-preset switches PP# 1-24, stored in each preset (effect 200). Layout read from an FM9 13.00 and matched against FM9-Edit. */
+const PP_BLOCK=200,PP_N=24,PP_MAP=960,PP_COLOR=1069; // PP_MAP: which PP# (from 0, 65535 none) replaces each layout switch
+const PP_AT={cat:[0,216],fn:[24,240],label:[48,264],opt:[72,288],text:[432,696]};
+const ppPid=(k,hold,pp,i=0)=>PP_AT[k][hold]+pp*(k==='opt'?6:k==='text'?11:1)+i;
+const RING=[null,'#ef6f6c','#ff9a4d','#f2d64b','#6fd17a','#5b8cff','#5fd3e6','#a77bf0','#f2f2f2','#ff8fc8','#40d0b0','#b6e05a'];
+/* What the FM9 shows on a switch: its custom label, a scene's name, or a summary. get(field,i) reads one value; get.text() the custom label. */
+function footLabel(get,ctx){
+  const cat=get('cat'),fn=get('fn'),F=FOOT_CATS[cat]?.[1][fn],lab=F?.[2][get('label')];
+  if(lab==='Custom'&&get.text){const t=get.text();if(t)return t}
+  if(cat===3&&fn===0&&(lab??'Name')==='Name'){const n=ctx.scenes?.[get('opt',0)-1-FOOT_FIRST];if(n)return n}
+  return footSummary(cat,fn,i=>get('opt',i),ctx.names);
+}
 /* One line for a switch, such as "Scene 3" or "Drive 1 on/off" */
 function footSummary(cat,fn,opt,names){
   const c=FOOT_CATS[cat];if(!c)return cat==null?'':'Unknown';if(!cat)return'';

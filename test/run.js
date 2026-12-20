@@ -1,6 +1,6 @@
 /* Checks message building, value conversion and a full round trip with the simulator. */
 const fs=require('fs'),path=require('path'),assert=require('assert');const S=f=>fs.readFileSync(path.join(__dirname,'../src',f),'utf8');
-const X=new Function('window','navigator','document','localStorage',S('catalog.js')+S('proto.js')+S('foot.js')+S('sim.js')+S('device.js')+';return{CATALOG,parse,Cmd,P,Device,blockInfo,frame,Simulator,Transports,namParams,footPid,footChoices,footSummary,footText,FOOT_CATS,FOOT_FX}')({}, {}, {hidden:false}, {getItem:()=>null,setItem(){}});
+const X=new Function('window','navigator','document','localStorage',S('catalog.js')+S('proto.js')+S('foot.js')+S('sim.js')+S('device.js')+';return{CATALOG,parse,Cmd,P,Device,blockInfo,frame,Simulator,Transports,namParams,footPid,footChoices,footSummary,footText,FOOT_CATS,FOOT_FX,ppPid,footLabel,PP_BLOCK}')({}, {}, {hidden:false}, {getItem:()=>null,setItem(){}});
 const hex=a=>a.map(x=>x.toString(16).padStart(2,'0')).join(' ').toUpperCase();
 let n=0;const ok=(d,f)=>{f();n++;console.log('ok  '+d)};
 const row=(f,p)=>X.CATALOG.params[f].find(r=>r[0]===p);
@@ -36,4 +36,8 @@ ok('every control converts display -> wire -> display',()=>{for(const f in X.CAT
   ok('footswitches: summaries read naturally',()=>{const z=(c,f,...o)=>X.footSummary(c,f,i=>o[i],{4:'Plexi'});assert.equal(X.FOOT_FX.length,86);assert.equal(z(4,0,11),'Drive 1 on/off');assert.equal(z(4,2,11,0,1),'Drive 1 ch A/B');assert.equal(z(4,0,0),'Amp 1 on/off');assert.equal(z(4,0,62),'Phaser 1 on/off');assert.equal(z(4,0,76),'Pan/Tremolo 1 on/off');assert.equal(z(4,0,85),'Crossover 2 on/off');assert.equal(z(4,0,8),'Controllers on/off');assert.equal(z(4,0,53),'NAM 1 on/off');assert.equal(z(4,0,40),'Looper 1 on/off');assert.equal(z(2,0,4),'Preset 004 Plexi');assert.equal(z(2,4,0xffff),'Preset −1');assert.equal(z(5,1),'Tap tempo');assert.equal(z(0,0),'')});
   const fd=d.dirty,A=X.footPid('opt',0,2,8,0),C=X.footPid('cat',1,1,8);d.watchFoot([A,C]);await w(400);const a0=d.foot.get(A);d.setFoot(A,0xfffe);d.setFoot(C,3);await w(5200);
   ok('footswitches: changes, including negative steps, survive a read-back and leave the preset alone',()=>{assert.equal(a0,1);assert.equal(d.foot.get(A),0xfffe);assert.equal(d.foot.get(C),3);assert.equal(d.dirty,fd)});
+  ok('per-preset switches: addresses match the FM9 13.00 table',()=>{assert.deepEqual([X.ppPid('cat',0,3),X.ppPid('fn',0,8),X.ppPid('label',0,3),X.ppPid('opt',0,3),X.ppPid('cat',1,8),X.ppPid('opt',1,1),X.ppPid('text',0,3)],[3,32,51,90,224,294,465])});
+  d.load(0);await w(900);d.watchFoot([0]);await w(1500);
+  ok('per-preset switches: the demo preset shows its own named switch',()=>{const v=d.values.get(X.PP_BLOCK),g=(k,i)=>v[X.ppPid(k,0,0,i)];g.text=()=>String.fromCharCode(...[0,1,2,3].map(i=>v[X.ppPid('text',0,0,i)]));assert.equal(v[965],0);assert.equal(X.footLabel(g,{names:{}}),'Klon');
+    const s=(k,i)=>({cat:3,fn:0,label:0,opt:2}[k]);assert.equal(X.footLabel(s,{scenes:['Clean','Rhythm']}),'Rhythm')});
   console.log(n+' checks passed');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});

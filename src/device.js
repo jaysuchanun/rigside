@@ -37,7 +37,7 @@ class Device{
     if(!front){this.queue.push({msg,key});return}
     let i=this.queue.findIndex(q=>!q.front);if(i<0)i=this.queue.length;this.queue.splice(i,0,{msg,key,front:true})} // urgent, but still in order
   sync(){this.send(Cmd.firmware(),'fw');this.refresh()}
-  refresh(){this.send(Cmd.presetName(),'pn');this.send(Cmd.scene(),'sc');this.send(Cmd.status(),'st');this.send(Cmd.grid(),'gr');this.send(Cmd.tempo(),'tp');for(let i=0;i<8;i++)this.send(Cmd.sceneName(i),'sn'+i);if(this.open)this.read(this.open)}
+  refresh(){this.send(Cmd.presetName(),'pn');this.send(Cmd.scene(),'sc');this.send(Cmd.status(),'st');this.send(Cmd.grid(),'gr');this.send(Cmd.tempo(),'tp');for(let i=0;i<8;i++)this.send(Cmd.sceneName(i),'sn'+i);if(this.open)this.read(this.open);if(this.fp)this.read(PP_BLOCK)}
   read(id){this.send(Cmd.readBlock(id),'rd'+id)}
   tick(){
     if(document.hidden)return;
@@ -47,6 +47,7 @@ class Device{
     if(this.n%4===0){this.send(Cmd.tempo(),'tp');this.send(Cmd.grid(),'gr')}
     if(this.open&&this.n%3===0&&Date.now()-this.touch>1200)this.read(this.open);
     if(this.gp&&this.n%5===0&&Date.now()-this.touch>1200)this.readGlobals();
+    if(this.fp&&this.n%6===3&&Date.now()-this.touch>1200)this.read(PP_BLOCK);
     if(this.fp&&this.n%8===0&&Date.now()-this.touch>1200&&this.queue.length<4)this.readFoot();
     if(this.scanAt!=null&&this.queue.length<12){for(let i=0;i<8&&this.scanAt<512;i++)this.send(Cmd.presetName(this.scanAt++));if(this.scanAt>=512){this.scanAt=null;this.saveNames()}}
   }
@@ -60,7 +61,7 @@ class Device{
   watchGlobals(pids){this.gp=pids;this.readGlobals()}
   readGlobals(){if(this.online)for(const p of this.gp||[])this.send(Cmd.rawValue(GLOBAL,p),'g'+p)}
   /* Footswitches: shared by every preset too */
-  watchFoot(pids){this.fp=pids;this.queue=this.queue.filter(q=>!/^f\d/.test(q.key||'')); // drop reads for a layout already left
+  watchFoot(pids){this.fp=pids;if(pids)this.read(PP_BLOCK);this.queue=this.queue.filter(q=>!/^f\d/.test(q.key||'')); // drop reads for a layout already left
     this.readFoot()}
   readFoot(){if(this.online)for(const p of this.fp||[])this.send(Cmd.rawValue(FOOT,p),'f'+p)}
   setFoot(pid,v){this.foot.set(pid,v&0xffff);this.touch=Date.now();this.send(Cmd.setList(FOOT,pid,v>32767?v-65536:v),'F'+pid,true);this.emit('foot')}
