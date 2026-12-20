@@ -20,9 +20,10 @@ const Transports={
   demo:{label:'Demo',available:()=>true,async open(rx,state){const s=new Simulator(rx);setTimeout(()=>state(true),0);return{send:d=>s.receive(d)}}},
 };
 
+const NAM_SLOT=10,NAM_LAST=50; // the NAM block's model control and its highest value
 class Device{
   constructor(onchange){this.emit=onchange;this.reset();this.queue=[];this.names=this.loadNames()}
-  reset(){Object.assign(this,{online:false,fw:null,preset:null,scene:0,sceneNames:Array(8).fill(''),tempo:null,blocks:new Map(),grid:[],values:new Map(),dirty:false,open:null,touch:0,burst:null,missed:0})}
+  reset(){Object.assign(this,{online:false,fw:null,preset:null,scene:0,sceneNames:Array(8).fill(''),tempo:null,blocks:new Map(),grid:[],values:new Map(),dirty:false,open:null,touch:0,burst:null,missed:0,models:null});clearTimeout(this.mt);this.mq=null}
   async connect(kind){
     this.kind=kind;this.reset();clearInterval(this.pump);clearInterval(this.poll);this.queue=[];
     const sp=new Splitter(m=>this.handle(m));
@@ -46,6 +47,12 @@ class Device{
     if(this.open&&this.n%3===0&&Date.now()-this.touch>1200)this.read(this.open);
     if(this.scanAt!=null&&this.queue.length<12){for(let i=0;i<8&&this.scanAt<512;i++)this.send(Cmd.presetName(this.scanAt++));if(this.scanAt>=512){this.scanAt=null;this.saveNames()}}
   }
+  /* NAM model names. Replies carry no slot number, so ask for one at a time; if one goes missing, wait and start over. */
+  readModels(id,tries=3){if(this.mq||!this.online)return;this.mq={id,tries,list:[]};this.nextModel()}
+  nextModel(){const q=this.mq;clearTimeout(this.mt);
+    if(q.list.length>NAM_LAST){this.mq=null;this.models=q.list;this.emit('models');return}
+    this.send(Cmd.valueText(q.id,NAM_SLOT,q.list.length),'md',true);
+    this.mt=setTimeout(()=>{this.mq=null;if(q.tries>1)this.mt=setTimeout(()=>this.readModels(q.id,q.tries-1),1000)},2000)}
   scanNames(){if(this.scanAt==null)this.scanAt=0}
   loadNames(){try{return JSON.parse(localStorage.getItem('rigside.names'))||{}}catch{return{}}}
   saveNames(){if(this.kind!=='demo')try{localStorage.setItem('rigside.names',JSON.stringify(this.names))}catch{}}
@@ -70,6 +77,7 @@ class Device{
       case'body':if(this.burst)for(const v of x.values)this.burst.values.push(v);break;
       case'end':{const b=this.burst;this.burst=null;if(!b||b.values.length!==b.count||Date.now()-this.touch<900)break;
         const k=b.values.join();if(this.values.get(b.id)?.join()!==k){this.values.set(b.id,b.values);this.emit('values')}break}
+      case'text':if(this.mq&&x.id===this.mq.id&&x.pid===NAM_SLOT){this.mq.list.push(x.text);this.nextModel()}break;
       case'result':if(x.code)console.warn('FM9 refused',x);break;
     }
   }

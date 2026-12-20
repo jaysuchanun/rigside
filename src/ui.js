@@ -8,7 +8,6 @@ const tape=f=>TAPE[f]||'#b9bdc7';
 const MAIN={DISTORT:[10,11,80,12,13,14,30,26,15,1,45,46,51,60,139],NAM:[11,15,16,17,19,1,2,13,14,31,23,24,25,26,27,28,29,30],FUZZ:[0,1,2,3,4,12,13,15,8,9],CABINET:[0,4,8,1,5,9,38,39,28,35,36,41,34],REVERB:[10,0,11,19,15,12,20,21,22,1],DELAY:[10,0,12,19,14,22,24,26,20,21,18,1],
 COMP:[12,0,13,1,2,3,11,4,36,35],CHORUS:[0,2,3,4,10,1,6,11],FLANGER:[0,1,2,3,4,5,11,12],PHASER:[0,2,4,5,6,1,19,11,12],ROTARY:[0,4,1,2,3,5,6],TREMOLO:[0,1,2,5,3,7],WAH:[0,5,1,2,3,10,6],FILTER:[0,1,2,3,12,13,4],PITCH:[0,1,38,4,5,8,9,11,12,15,16,39],
 GEQ:[15,0,1,2,3,4,5,6,7,8,9,11],PEQ:[0,10,5,1,11,6,2,12,7,3,13,8,4,14,9,20],GATE:[14,0,4,1,2,3,15,9],ENHANCER:[6,0,1,2,3,4],INPUT:[7,0,1,3,2,5,4],OUTPUT:[12,13,18,19,20,21,22,23,24,25],VOLUME:[0,1,9,6],MIXER:[0,1,2,3,4,5,12],FORMANT:[0,1,2,3,4,5,6],LOOPER:[0,1,2,5,6],PLEX:[0,1]};
-const NAM_SLOT=10;
 const ui={tab:'chain',more:false};
 const dev=new Device(kind=>{
   if(kind==='conn'||kind==='preset')drawHead();
@@ -16,7 +15,7 @@ const dev=new Device(kind=>{
   if(kind==='names'){clearTimeout(ui.nt);ui.nt=setTimeout(()=>ui.presetList?.(),150);return}
   if(ui.dragging)return;
   if(['blocks','scene','conn','preset','tempo'].includes(kind))drawMain();
-  if(ui.sheet&&['blocks','values','conn'].includes(kind))drawBlock();
+  if(ui.sheet&&['blocks','values','conn','models'].includes(kind))drawBlock();
 });
 const num=n=>String(n).padStart(3,'0');
 function drawHead(){
@@ -92,7 +91,7 @@ function ask(title,body,yes,input){return new Promise(res=>{const inp=input!=nul
   const d=h('dialog',{},h('h3',{textContent:title}),h('p',{textContent:body}),inp,h('div',{className:'acts'},h('button',{className:'btn',textContent:'Cancel',onclick:()=>done(null)}),h('button',{className:'btn main',textContent:yes,onclick:()=>done(inp?inp.value:true)})));
   const done=v=>{d.close();d.remove();res(v)};d.addEventListener('cancel',e=>{e.preventDefault();done(null)});inp?.addEventListener('keydown',e=>{if(e.key==='Enter')done(inp.value)});document.body.append(d);d.showModal();inp?.select()})}
 /* --- block editor --- */
-function openBlock(id){closeSheet();dev.open=id;ui.more=false;ui.filter='';dev.read(id);ui.sheet=h('section',{className:'sheet block',role:'dialog','aria-label':blockInfo(id).name});document.body.append(ui.sheet);drawBlock()}
+function openBlock(id){closeSheet();dev.open=id;ui.more=false;ui.filter='';dev.read(id);if(blockInfo(id).fam==='NAM')dev.readModels(id);ui.sheet=h('section',{className:'sheet block',role:'dialog','aria-label':blockInfo(id).name});document.body.append(ui.sheet);drawBlock()}
 function closeSheet(){dev.open=null;ui.sheet?.remove();ui.sheet=null}
 function drawBlock(){
   const id=dev.open,s=dev.blocks.get(id),b=blockInfo(id);if(!s){closeSheet();return}
@@ -103,7 +102,7 @@ function drawBlock(){
   const kids=[];
   if(!dev.values.has(id))kids.push(h('p',{className:'empty',textContent:'Reading settings from the FM9.'}));
   else{
-    if(b.fam==='NAM')kids.push(h('p',{className:'hint',style:'margin:0 0 12px',textContent:`Model slot ${dev.raw(id,NAM_SLOT)}. Pick the model on the FM9; everything else can be changed here. Bass, mid and treble only work when Tonestack Location is PRE or POST.`}));
+    if(b.fam==='NAM')kids.push(modelRow(id),h('p',{className:'hint',style:'margin:8px 0 12px',textContent:'Bass, mid and treble only work when Tonestack Location is PRE or POST.'}));
     kids.push(...main.map(p=>row(id,p)));
     if(!all.length)kids.push(h('p',{className:'empty',textContent:'Bypass and channel work for this block. Its other settings are not mapped yet.'}));
     if(ok.length>main.length){if(ui.more)kids.push(h('input',{className:'search',placeholder:'Find a control',value:ui.filter||'',style:'margin-top:14px',oninput:e=>{ui.filter=e.target.value;drawBlock()}}),...rest.map(p=>row(id,p)));
@@ -114,6 +113,11 @@ function drawBlock(){
       s.channels>1?h('div',{className:'seg',role:'group','aria-label':'Channel'},...[...Array(s.channels)].map((_,i)=>h('button',{textContent:'ABCD'[i],'aria-label':'Channel '+'ABCD'[i],'aria-pressed':s.channel===i,onclick:()=>dev.setChannel(id,i)}))):null),
     h('div',{className:'scroll'},...kids));
   $('.scroll',sh).scrollTop=top;if(foc){const q=$('.search',sh);q?.focus();q?.setSelectionRange(caret,caret)}
+}
+/* NAM models live on the FM9, so their names come from it. Slots count from 1, as in FM9-Edit. */
+function modelRow(id){
+  const raw=dev.raw(id,NAM_SLOT),l=dev.models,used=n=>n&&n!=='<EMPTY>',name=used(l?.[raw])?l[raw]:'Slot '+(raw+1);
+  return h('button',{className:'row list',onclick:()=>l?pick('NAM model',l.map((n,i)=>[i,`${i+1}. ${n}`]).filter(([i])=>used(l[i])),raw,i=>dev.setList(id,NAM_SLOT,i)):dev.readModels(id)},h('span',{className:'nm',textContent:'Model'}),h('span',{className:'val',textContent:l?name:'Reading names'}));
 }
 function row(id,p){
   const raw=dev.raw(id,p[0]);

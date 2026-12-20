@@ -4,6 +4,7 @@ class Simulator{
     this.names=['Glass Harbour','Brick Lane Crunch','Slow Tide','Copper Lead','Night Bus Clean','Wide Open Fifths'];
     this.sceneNames=['Clean','Edge','Crunch','Rhythm','Lead','Ambient','Swell','Solo'];this.load(0)}
   load(n){this.num=n;const lay=[[37,0,2],[46,1,2],[118,2,2],[58,3,2],[62,4,2],[78,5,2],[70,6,1],[66,6,3],[50,7,2],[42,8,2]];
+    if(n===3)lay[3][0]=206; // one demo preset uses a NAM block
     this.cells=lay.map(([id,c,r])=>({id,c,r,from:c===0?[]:c===7?[1,3]:[2]}));
     this.blocks=lay.map(([id])=>({id,channels:4,by:Array.from({length:8},(_,s)=>id===118?s===0||s===5:id===78?s%2===0:id===70?s<4:false),ch:Array.from({length:8},(_,s)=>id===58?Math.min(3,s>>1):0)}));
     this.vals={};for(const b of this.blocks){const fam=blockInfo(b.id).fam,ps=CATALOG.params[fam],st=Math.max(...ps.map(p=>p[0]))+1,a=[];
@@ -26,6 +27,7 @@ class Simulator{
         for(let i=0;i<v.length;i+=256)this.out(0x75,[0,2,...v.slice(i,i+256).flatMap(x=>[x&127,x>>7&127,x>>14&3])]);return this.out(0x76)}
       case 0x01:return this.sub(p)}}
   sub(p){const id=d14(p[2],p[3]),pid=d14(p[4],p[5]);
+    if(p[0]===0x1F){const n=['Harbour Clean','Brick Crunch','<EMPTY>','Copper Lead','Night Edge'][d14(p[6],p[7])]||'<EMPTY>',b=[...n].map(c=>c.charCodeAt(0)).concat(0),s=b.map(x=>x.toString(2).padStart(8,'0')).join(''),o=[];for(let i=0;i<s.length;i+=7)o.push(parseInt(s.slice(i,i+7).padEnd(7,'0'),2));return this.out(1,[...p.slice(0,6),0x5B,0,0,0,0,0,0,...e14(b.length),...o])}
     if(p[0]===0x2E){const body=Array(745).fill(0),set=(bit,n,v)=>{for(let i=0;i<n;i++)if(v>>(n-1-i)&1){const k=bit+i;body[((k/7)|0)+356]|=1<<(6-k%7)}};body[0]=0x2E;
       for(const c of this.cells){const b=42+c.c*192+c.r*32;set(b,12,c.id<<1);set(b+20,8,c.from.reduce((a,s)=>a|1<<(s+1),0))}return this.out(1,body)}
     if(p[0]===0x27)return this.load(d14(p[6],p[7]));

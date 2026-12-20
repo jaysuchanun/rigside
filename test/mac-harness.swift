@@ -10,7 +10,7 @@ bridge.allow = { m in
     case 0x0D: q = true
     case 0x0C: q = m[6] == 0x7F
     case 0x14: q = m[6] == 0x7F && m[7] == 0x7F
-    case 0x01: q = m[6] == 0x2E
+    case 0x01: q = m[6] == 0x2E || (m[6] == 0x1F && m[7] == 0)
     default: q = false }
   if q { sent += 1 } else { blocked += 1 }; return q }
 let web = RigsidePage.make(bridge); web.frame = NSRect(x: 0, y: 0, width: 393, height: 852)
@@ -25,7 +25,8 @@ Task { @MainActor in
   print(await js("return JSON.stringify({kind:dev.kind,online:dev.online,fw:dev.fw,preset:dev.preset,scene:dev.scene,scenes:dev.sceneNames,tempo:dev.tempo,blocks:[...dev.blocks.values()].map(b=>blockInfo(b.id).name+(b.bypassed?' off':' on')+' '+'ABCD'[b.channel]),cells:dev.grid.length})") ?? "nil")
   await shot("chain")
   for (id, n) in [(206, "nam"), (66, "reverb"), (70, "delay")] {
-    _ = await js("openBlock(\(id))"); _ = await wait(1.5)
+    _ = await js("openBlock(\(id))"); _ = await wait(id == 206 ? 3.5 : 1.5)
+    if id == 206 { print(await js("return JSON.stringify(dev.models)") ?? "nil") }
     print(await js("return blockInfo(dev.open).name+': '+[...document.querySelectorAll('.sheet .row')].map(r=>r.querySelector('.nm').textContent+'='+r.querySelector('.val').textContent).join(', ')") ?? "nil"); await shot(n) }
   _ = await js("closeSheet();document.querySelector('[data-t=stage]').click()"); _ = await wait(0.5); await shot("stage")
   print("queries sent", sent, "writes blocked", blocked); exit(0)

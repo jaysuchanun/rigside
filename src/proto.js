@@ -21,6 +21,8 @@ const Cmd={
   grid:()=>frame(1,[0x2E,...Array(14).fill(0)]),
   setKnob:(id,pid,norm)=>sub(0x52,id,pid,f32s(Math.min(1,Math.max(0,norm)))),
   setList:(id,pid,ord)=>sub(0x09,id,pid,f32s(ord)),
+  /* Read-only: the text the FM9 shows for one value of a control */
+  valueText:(id,pid,v)=>frame(1,[0x1F,0,...e14(id),...e14(pid),...e14(v),0,0,0,0,0,0,0]),
   loadPreset:n=>frame(1,[0x27,0,0,0,0,0,...e14(n),0,0,0,0,0,0,0]),
   storePreset:n=>frame(1,[0x26,0,0,0,0,0,...e14(n),0,0,0,0,0,0,0]),
 };
@@ -46,6 +48,7 @@ function parse(m){
     case 0x64:return{t:'result',fn:p[0],code:p[1]};
     case 0x01:{
       if(p[0]===0x2E&&m.length>700)return{t:'grid',cells:parseGrid(m)};
+      if(p[0]===0x1F&&p.length>=15){const n=d14(p[13],p[14]),s=p.slice(15),o=[];for(let i=0;i<n&&(i+1)*8<=s.length*7;i++)o.push(bits(s,i*8,8));return{t:'text',id:d14(p[2],p[3]),pid:d14(p[4],p[5]),text:text(o)}}
       if((p[0]===0x52||p[0]===0x09)&&p.length>=11)return{t:'echo',id:d14(p[2],p[3]),pid:d14(p[4],p[5])};
     }
   }
