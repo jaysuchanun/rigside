@@ -2,3 +2,5 @@
 dist/
 .DS_Store
 test/*capture*
+xcuserdata/
+ios/build/

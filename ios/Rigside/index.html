@@ -435,6 +435,8 @@ function drawGlobals(){
     h('div',{className:'scroll'},...kids));
   $('.scroll',sh).scrollTop=top;
 }
+/* iOS drops the first tap after a touch drag when the touched row was redrawn, unless the page itself listens for touches. */
+for(const t of['pointerdown','pointerup','pointercancel','click'])addEventListener(t,()=>{},true);
 /* --- block editor --- */
 function openBlock(id){closeSheet();dev.open=id;ui.more=false;ui.filter='';dev.read(id);if(blockInfo(id).fam==='NAM')dev.readModels(id);ui.sheet=h('section',{className:'sheet block',role:'dialog','aria-label':blockInfo(id).name});document.body.append(ui.sheet);drawBlock()}
 function closeSheet(){closeGlobal();dev.open=null;ui.sheet?.remove();ui.sheet=null}
