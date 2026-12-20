@@ -1,0 +1,4 @@
+.claude/
+dist/
+.DS_Store
+test/*capture*

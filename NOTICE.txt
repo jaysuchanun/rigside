@@ -1,0 +1,6 @@
+Rigside is an independent app. It is not made, endorsed or supported by Fractal Audio Systems.
+"Fractal Audio" and "FM9" are trademarks of Fractal Audio Systems, Inc., used only to name compatible hardware.
+
+Parameter names, ranges and message layouts are derived from forgefx-midi
+(https://github.com/sKuhLight/forgefx-midi), Apache License 2.0, reduced and reformatted by tools/make_catalog.py.
+The licence and upstream notices are in tools/forgefx-LICENSE.txt and tools/forgefx-NOTICE.txt.
